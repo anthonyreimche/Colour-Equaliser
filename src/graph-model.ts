@@ -1,60 +1,17 @@
-// The graph's geometry and background, Ansel's (_draw_curve,
-// _draw_graph_background, _find_selected_node in iop/colorequal.c): a plot
-// inset by 4 px with a 14 px hue axis strip under it; pointer positions in
-// curve coordinates; a node caught within 10 px; and, behind each channel's
-// curve, the ring's colours with the channel's own effect running up the y
-// axis.
+// What sits behind each channel's curve (_draw_graph_background_hsb in
+// iop/colorequal.c): the ring's colours with the channel's own effect running
+// up the y axis, the hue axis strip's colours, and the plot's shape.
 
-import { channelValue, curveXToHue, wrapHuePi, type Channel, type CurveNode } from "./curve";
+import { channelValue, curveXToHue, wrapHuePi, type Channel } from "./curve";
 import { REFERENCE_SATURATION, RING_BRIGHTNESS, type Ring } from "./rings";
 import { hsbToDisplaySrgb, type Vec3 } from "./ucs";
 
-export const INSET = 4;
-export const AXIS_HEIGHT = 14;
 export const GRAPH_RES = 360;
 export const GRADIENT_SLICES = 48;
-export const NODE_HIT_PX = 10;
+/** The plot's height over its width. */
 export const PLOT_ASPECT = 0.7;
 
-export interface PlotGeometry {
-  width: number;
-  height: number;
-  plotW: number;
-  plotH: number;
-}
-
-export function plotGeometry(width: number): PlotGeometry {
-  const plotH = Math.round(width * PLOT_ASPECT);
-  return { width, height: plotH + AXIS_HEIGHT + 2 * INSET, plotW: width - 2 * INSET, plotH };
-}
-
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-
-/** A canvas point in curve coordinates (x along the hue axis, y up), and
- *  whether it fell on the axis strip below the plot. */
-export function toPlot(g: PlotGeometry, px: number, py: number): { x: number; y: number; onAxis: boolean } {
-  return {
-    x: clamp01((px - INSET) / g.plotW),
-    y: clamp01(1 - (py - INSET) / g.plotH),
-    onAxis: py > INSET + g.plotH,
-  };
-}
-
-/** The node under the pointer, within NODE_HIT_PX; −1 for none. */
-export function nearestNode(nodes: readonly CurveNode[], g: PlotGeometry, px: number, py: number): number {
-  let selected = -1;
-  let best = NODE_HIT_PX * NODE_HIT_PX;
-  nodes.forEach((n, k) => {
-    const dx = px - (INSET + n.x * g.plotW);
-    const dy = py - (INSET + (1 - n.y) * g.plotH);
-    const d = dx * dx + dy * dy;
-    if (d < best) {
-      best = d;
-      selected = k;
-    }
-  });
-  return selected;
-}
 
 /** _graph_background_hsb: the ring's colour at curve x, with the channel's
  *  effect at y applied to it. */

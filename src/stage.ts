@@ -24,7 +24,7 @@
 import { CHANNELS, DEFAULT_NODES, defaultCurve } from "./curve";
 import { ANCHORS_GLSL, COLOUR_GLSL, CURVE_GLSL, LATTICE_GLSL, LUT_GLSL, RING_GLSL, inlineGlsl } from "./glsl";
 import { DEFAULT_PARAMS } from "./model";
-import { CHANNEL_KEY, CHUNKS, STAGE_ID, packCurve, stagePrefix4 } from "./params";
+import { CHANNEL_KEY, CHUNKS, STAGE_ID, curveKeys, packCurve, stagePrefix4 } from "./params";
 import { HUE_SAMPLES, RINGS } from "./rings";
 import type { ProcessingStageContribution, StagePass, UniformDeclaration } from "./safelight";
 
@@ -83,7 +83,7 @@ export function latticePass(): StagePass {
 export function ringsStage(): ProcessingStageContribution {
   return {
     id: STAGE_ID,
-    name: "Colour Equaliser",
+    name: "Colour Equalizer",
     // Ansel: after colour balance, before filmic.
     phase: "scene-linear",
     priority: 85,
@@ -96,9 +96,13 @@ export function ringsStage(): ProcessingStageContribution {
     ],
     passes: [anchorsPass(), latticePass()],
     presetScope: "global",
+    // Presets carry a stage's own uniforms; the curves and radii are the
+    // passes' uniforms, so they ride along as data keys.
+    dataKeys: [...curveKeys(), ...(latticePass().uniforms ?? []).map((u) => u.key)],
     // A mask's copy builds its own table from the mask's curves; the host
     // points its inline at the copy's result sampler by the same name.
     mask: { maskable: true },
+    dormantWhen: { on: 0 },
   };
 }
 

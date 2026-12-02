@@ -1,65 +1,32 @@
-// The curve graph of one ring and channel, Ansel's _draw_curve and its
-// pointer callbacks: the ring's colours behind the curve, an 8×8 grid, the
-// centre line, the hue axis strip, the picker and cursor lines, the curve at
-// 360 samples, its nodes, and the cursor marker while adjusting on the image.
-// Hover selects the node within 10 px; drag moves it, Ctrl+click adds one on
-// the curve, right-click removes the selected one, double-click resets the
-// curve. Drags write the bag live and commit on release; the rest commit at
-// once. It edits the scope it is handed, the photo's or a mask's; a mask's
-// graph leaves out the picker and cursor marks, which read the photo for its
-// own equaliser.
-//
-// The plot sits on the panel's themed surface; canvas strokes cannot
-// reference CSS variables, so the ink is derived from the resolved surface
-// and flips brightness against it.
+// The curve graph of one ring and channel, in core's node-curve editor: the
+// ring's colours and the picker's and cursor's lines behind the curve, the hue
+// axis strip under it, and over it the cursor marker while adjusting on the
+// image. The editor owns the gestures; a gesture writes the bag live and
+// commits once it ends. It edits the scope it is handed, the photo's or a
+// mask's; a mask's graph leaves out the picker and cursor marks, which read
+// the photo for its own equaliser.
 
-import type { CSSProperties, PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent } from "react";
 import {
-  addNode,
+  CHANNEL_LABEL,
+  MAX_NODE_X,
+  MAX_NODES,
+  MIN_NODES,
+  MIN_X_DISTANCE,
   channelValue,
   defaultCurve,
   hueToCurveX,
-  moveNode,
-  normaliseNodes,
-  removeNode,
   samplePeriodic,
   type Channel,
   type CurveNode,
 } from "./curve";
-import {
-  AXIS_HEIGHT,
-  GRAPH_RES,
-  INSET,
-  axisStops,
-  backgroundImage,
-  nearestNode,
-  plotGeometry,
-  toPlot,
-  type PlotGeometry,
-} from "./graph-model";
+import { PLOT_ASPECT, axisStops, backgroundImage } from "./graph-model";
+import { historyLabel } from "./history";
 import { deriveAll, readParams } from "./params";
 import type { Ring } from "./rings";
 import { api, h } from "./runtime";
+import type { NodeCurveEdit, NodeCurvePlot } from "./safelight";
 import { displayCss } from "./sample";
-import { store } from "./store";
-
-export const GRAPH_HINT = "Drag a node · Ctrl+click adds one · right-click removes it · double-click resets the curve";
-
-const FRAME_WIDTH = 240;
-
-interface Ink {
-  fg: string;
-  faint: string;
-  bg: string;
-}
-
-function inkFor(canvas: HTMLCanvasElement): Ink {
-  const m = getComputedStyle(canvas).backgroundColor.match(/\d+(?:\.\d+)?/g);
-  const dark = m ? (Number(m[0]) + Number(m[1]) + Number(m[2])) / (3 * 255) < 0.5 : true;
-  return dark
-    ? { fg: "rgba(235, 235, 235, 0.92)", faint: "rgba(235, 235, 235, 0.28)", bg: "rgba(20, 20, 20, 0.9)" }
-    : { fg: "rgba(25, 25, 25, 0.9)", faint: "rgba(25, 25, 25, 0.28)", bg: "rgba(245, 245, 245, 0.9)" };
-}
+import { store, type Cursor, type Picker } from "./store";
 
 const backgroundCanvases = new Map<string, HTMLCanvasElement>();
 
@@ -77,130 +44,6 @@ function backgroundCanvas(ring: Ring, channel: Channel): HTMLCanvasElement {
   return canvas;
 }
 
-interface DrawState {
-  ring: Ring;
-  channel: Channel;
-  nodes: readonly CurveNode[];
-  selected: number;
-  pickerHue: number | null;
-  cursor: { hue: number; inputCss: string; outputCss: string; offset: number } | null;
-}
-
-function drawGraph(ctx: CanvasRenderingContext2D, g: PlotGeometry, ink: Ink, s: DrawState): void {
-  const { plotW, plotH } = g;
-  const cx = (x: number) => INSET + x * plotW;
-  const cy = (y: number) => INSET + (1 - y) * plotH;
-  ctx.clearRect(0, 0, g.width, g.height);
-
-  ctx.drawImage(backgroundCanvas(s.ring, s.channel), INSET, INSET, plotW, plotH);
-
-  ctx.lineWidth = 0.5;
-  ctx.strokeStyle = ink.faint;
-  for (let k = 1; k < 8; k++) {
-    ctx.beginPath();
-    ctx.moveTo(cx(k / 8), INSET);
-    ctx.lineTo(cx(k / 8), INSET + plotH);
-    ctx.moveTo(INSET, INSET + (k / 8) * plotH);
-    ctx.lineTo(INSET + plotW, INSET + (k / 8) * plotH);
-    ctx.stroke();
-  }
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = ink.fg;
-  ctx.beginPath();
-  ctx.moveTo(INSET, cy(0.5));
-  ctx.lineTo(INSET + plotW, cy(0.5));
-  ctx.stroke();
-
-  const axis = ctx.createLinearGradient(INSET, 0, INSET + plotW, 0);
-  for (const stop of axisStops(s.ring, s.channel)) axis.addColorStop(stop.at, stop.css);
-  ctx.fillStyle = axis;
-  ctx.fillRect(INSET, INSET + plotH, plotW, AXIS_HEIGHT);
-
-  const fullHeight = plotH + AXIS_HEIGHT;
-  if (s.pickerHue !== null) {
-    const x = cx(hueToCurveX(s.pickerHue));
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = ink.fg;
-    ctx.beginPath();
-    ctx.moveTo(x, INSET);
-    ctx.lineTo(x, INSET + fullHeight);
-    ctx.stroke();
-  }
-  if (s.cursor) {
-    const x = cx(hueToCurveX(s.cursor.hue));
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
-    ctx.beginPath();
-    ctx.moveTo(x, INSET);
-    ctx.lineTo(x, INSET + fullHeight);
-    ctx.stroke();
-    ctx.lineWidth = 1.25;
-    ctx.strokeStyle = s.cursor.outputCss;
-    ctx.beginPath();
-    ctx.moveTo(x, INSET);
-    ctx.lineTo(x, INSET + fullHeight);
-    ctx.stroke();
-  }
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(INSET, INSET, plotW, plotH);
-  ctx.clip();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = ink.fg;
-  ctx.beginPath();
-  for (let k = 0; k < GRAPH_RES; k++) {
-    const x = k / (GRAPH_RES - 1);
-    const y = samplePeriodic(s.nodes, x);
-    if (k === 0) ctx.moveTo(cx(x), cy(y));
-    else ctx.lineTo(cx(x), cy(y));
-  }
-  ctx.stroke();
-  s.nodes.forEach((n, k) => {
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx(n.x - Math.floor(n.x)), cy(n.y), k === s.selected ? 5 : 4, 0, 2 * Math.PI);
-    ctx.strokeStyle = ink.fg;
-    ctx.stroke();
-    ctx.fillStyle = ink.bg;
-    ctx.fill();
-  });
-  if (s.cursor) {
-    const x = hueToCurveX(s.cursor.hue);
-    const mx = cx(x);
-    const my = cy(samplePeriodic(s.nodes, x));
-    const outer = 7;
-    const inner = 4;
-    const intensity = 11;
-    ctx.lineWidth = 1.25;
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";
-    ctx.beginPath();
-    ctx.arc(mx, my, intensity, 0, 2 * Math.PI);
-    ctx.stroke();
-    if (Math.abs(s.cursor.offset) > 1e-4) {
-      ctx.lineWidth = 2.25;
-      ctx.strokeStyle = s.cursor.outputCss;
-      ctx.beginPath();
-      const sweep = 2 * Math.PI * Math.abs(s.cursor.offset);
-      ctx.arc(mx, my, intensity, -Math.PI / 2, -Math.PI / 2 + (s.cursor.offset > 0 ? sweep : -sweep), s.cursor.offset < 0);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(mx, my, outer, 0, 2 * Math.PI);
-    ctx.fillStyle = s.cursor.outputCss;
-    ctx.fill();
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(mx, my, inner, 0, 2 * Math.PI);
-    ctx.fillStyle = s.cursor.inputCss;
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 /** _cursor_curve_state's offset: the curve's value at the cursor hue as a
  *  fraction of its range, for the marker's arc. */
 export function cursorOffset(channel: Channel, nodes: readonly CurveNode[], hue: number): number {
@@ -209,9 +52,85 @@ export function cursorOffset(channel: Channel, nodes: readonly CurveNode[], hue:
   return offset < -1 ? -1 : offset > 1 ? 1 : offset;
 }
 
-interface Drag {
-  node: number;
-  moved: boolean;
+const EDIT_LABEL: Readonly<Record<NodeCurveEdit, string>> = {
+  add: "add node",
+  move: "curve",
+  remove: "remove node",
+  flatten: "reset node",
+};
+
+function verticalLine(ctx: CanvasRenderingContext2D, plot: NodeCurvePlot, x: number, width: number, colour: string): void {
+  ctx.lineWidth = width;
+  ctx.strokeStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(x, plot.top);
+  ctx.lineTo(x, plot.top + plot.height);
+  ctx.stroke();
+}
+
+// The lines cross the ring's colours, dark at the bottom and bright at the
+// top in every theme, so each is a light or coloured line over a dark outline
+// rather than an ink taken from the theme.
+function paintLines(ctx: CanvasRenderingContext2D, plot: NodeCurvePlot, picker: Picker | null, cursor: Cursor | null): void {
+  if (picker) {
+    const px = plot.x(hueToCurveX(picker.hue));
+    verticalLine(ctx, plot, px, 3, "rgba(0, 0, 0, 0.75)");
+    verticalLine(ctx, plot, px, 1.5, "rgba(255, 255, 255, 0.95)");
+  }
+  if (cursor) {
+    const mx = plot.x(hueToCurveX(cursor.hue));
+    verticalLine(ctx, plot, mx, 2.5, "rgba(0, 0, 0, 0.75)");
+    verticalLine(ctx, plot, mx, 1.25, displayCss(cursor.outputRgb));
+  }
+}
+
+function paintMarker(
+  ctx: CanvasRenderingContext2D,
+  plot: NodeCurvePlot,
+  channel: Channel,
+  nodes: readonly CurveNode[],
+  cursor: Cursor | null,
+): void {
+  if (!cursor) return;
+  const inputCss = displayCss(cursor.inputRgb);
+  const outputCss = displayCss(cursor.outputRgb);
+  const offset = cursorOffset(channel, nodes, cursor.hue);
+  const x = hueToCurveX(cursor.hue);
+  const mx = plot.x(x);
+  const my = plot.y(samplePeriodic(nodes, x));
+  const outer = 7;
+  const inner = 4;
+  const intensity = 11;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(plot.left, plot.top, plot.width, plot.height);
+  ctx.clip();
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";
+  ctx.beginPath();
+  ctx.arc(mx, my, intensity, 0, 2 * Math.PI);
+  ctx.stroke();
+  if (Math.abs(offset) > 1e-4) {
+    ctx.lineWidth = 2.25;
+    ctx.strokeStyle = outputCss;
+    ctx.beginPath();
+    const sweep = 2 * Math.PI * Math.abs(offset);
+    ctx.arc(mx, my, intensity, -Math.PI / 2, -Math.PI / 2 + (offset > 0 ? sweep : -sweep), offset < 0);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(mx, my, outer, 0, 2 * Math.PI);
+  ctx.fillStyle = outputCss;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(mx, my, inner, 0, 2 * Math.PI);
+  ctx.fillStyle = inputCss;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+  ctx.stroke();
+  ctx.restore();
 }
 
 export interface GraphProps {
@@ -220,170 +139,44 @@ export interface GraphProps {
 }
 
 export function EqualiserGraph({ ring, channel }: GraphProps) {
-  const { useEffect, useRef, useState } = api().react;
+  const { NodeCurveEditor } = api().components;
   const scope = api().develop.useParamScope();
   const inMask = scope.maskId !== null;
-  const paramBag = scope.getParams();
   const cursor = store()((s) => (inMask ? null : s.cursor));
   const picker = store()((s) => (inMask ? null : s.picker));
-  const nodes = readParams(paramBag).curves[ring][channel];
+  const nodes = readParams(scope.getParams()).curves[ring][channel];
 
-  const [width, setWidth] = useState(FRAME_WIDTH);
-  const [selected, setSelected] = useState(-1);
-  const [epoch, setEpoch] = useState(0);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dragRef = useRef<Drag | null>(null);
-  const g = plotGeometry(width);
-
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      const w = Math.round(entries[0].contentRect.width);
-      if (w > 40) setWidth(w);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // The theme writes its CSS variables before it sets the id.
-  useEffect(
-    () =>
-      api().stores.useThemeStore.subscribe((state, previous) => {
-        if (state.activeId !== previous.activeId) setEpoch((e) => e + 1);
-      }),
-    [],
-  );
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(g.width * dpr);
-    canvas.height = Math.round(g.height * dpr);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawGraph(ctx, g, inkFor(canvas), {
-      ring,
-      channel,
-      nodes,
-      selected,
-      pickerHue: picker?.hue ?? null,
-      cursor: cursor
-        ? {
-            hue: cursor.hue,
-            inputCss: displayCss(cursor.inputRgb),
-            outputCss: displayCss(cursor.outputRgb),
-            offset: cursorOffset(channel, nodes, cursor.hue),
-          }
-        : null,
-    });
-  }, [paramBag, ring, channel, selected, width, cursor, picker, epoch]);
-
-  const live = () => readParams(scope.getParams());
+  // The bag keeps x in [0, 1): a node at x = 1 would read back as the first
+  // node, and the editor's drag would follow the wrong one.
   const write = (next: readonly CurveNode[]) => {
-    const p = live();
-    scope.setParams(deriveAll({ ...p, curves: { ...p.curves, [ring]: { ...p.curves[ring], [channel]: next } } }));
+    const p = readParams(scope.getParams());
+    const kept = next.map((n) => ({ x: Math.min(n.x, MAX_NODE_X), y: n.y }));
+    scope.setParams(deriveAll({ ...p, curves: { ...p.curves, [ring]: { ...p.curves[ring], [channel]: kept } } }));
   };
-  const commit = (what: string) => scope.commit(`Colour Equaliser ${what}`);
+  const commit = (what: string) => scope.commit(historyLabel(inMask, what));
+  const stops = axisStops(ring, channel).map((s) => `${s.css} ${s.at * 100}%`);
 
-  const canvasPoint = (e: { clientX: number; clientY: number; currentTarget: HTMLCanvasElement }) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { px: ((e.clientX - r.left) * g.width) / r.width, py: ((e.clientY - r.top) * g.height) / r.height };
-  };
-
-  const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0) return;
-    const { px, py } = canvasPoint(e);
-    const cur = live().curves[ring][channel];
-    if (e.ctrlKey || e.metaKey) {
-      const { x } = toPlot(g, px, py);
-      const added = addNode(cur, x, samplePeriodic(cur, x));
-      if (added) {
-        write(added.nodes);
-        setSelected(added.index);
-        commit("add node");
-      }
-      return;
-    }
-    const k = nearestNode(cur, g, px, py);
-    setSelected(k);
-    if (k >= 0) {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      dragRef.current = { node: k, moved: false };
-    }
-  };
-
-  const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    const { px, py } = canvasPoint(e);
-    const cur = live().curves[ring][channel];
-    const drag = dragRef.current;
-    if (drag) {
-      const { x, y } = toPlot(g, px, py);
-      const next = moveNode(cur, drag.node, x, y);
-      if (next) {
-        // The bag keeps nodes sorted, so a node dragged past the wrap
-        // changes index; follow it.
-        const moved = next[drag.node];
-        drag.node = normaliseNodes(next).findIndex((n) => n.x === moved.x - Math.floor(moved.x) && n.y === moved.y);
-        drag.moved = true;
-        write(next);
-        setSelected(drag.node);
-      }
-      return;
-    }
-    setSelected(nearestNode(cur, g, px, py));
-  };
-
-  const onPointerUp = () => {
-    const drag = dragRef.current;
-    dragRef.current = null;
-    if (drag?.moved) commit("curve");
-  };
-
-  const onContextMenu = (e: ReactMouseEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const cur = live().curves[ring][channel];
-    const next = removeNode(cur, selected);
-    if (!next) return;
-    write(next);
-    setSelected(-1);
-    commit("remove node");
-  };
-
-  const onDoubleClick = () => {
-    write(defaultCurve());
-    setSelected(-1);
-    commit("reset curve");
-  };
-
-  const style: CSSProperties = {
-    width: g.width,
-    height: g.height,
-    display: "block",
-    touchAction: "none",
-    borderRadius: 4,
-    background: api().ui.tokens.surface0,
-    cursor: "crosshair",
-  };
-
-  return h(
-    "div",
-    { ref: wrapRef, style: { width: "100%" } },
-    h("canvas", {
-      ref: canvasRef,
-      title: GRAPH_HINT,
-      style,
-      onPointerDown,
-      onPointerMove,
-      onPointerUp,
-      onPointerLeave: () => {
-        if (!dragRef.current) setSelected(-1);
-      },
-      onContextMenu,
-      onDoubleClick,
-    }),
-  );
+  return h(NodeCurveEditor<CurveNode>, {
+    label: `${CHANNEL_LABEL[channel]} curve`,
+    nodes,
+    evaluate: (x: number) => samplePeriodic(nodes, x),
+    baseline: 0.5,
+    periodic: true,
+    minGap: MIN_X_DISTANCE,
+    minNodes: MIN_NODES,
+    maxNodes: MAX_NODES,
+    aspect: PLOT_ASPECT,
+    axisGradient: `linear-gradient(to right, ${stops.join(", ")})`,
+    paintBackground: (ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => {
+      ctx.drawImage(backgroundCanvas(ring, channel), plot.left, plot.top, plot.width, plot.height);
+      paintLines(ctx, plot, picker, cursor);
+    },
+    paintOverlay: (ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => paintMarker(ctx, plot, channel, nodes, cursor),
+    onChange: write,
+    onCommit: (edit: NodeCurveEdit) => commit(EDIT_LABEL[edit]),
+    onReset: () => {
+      write(defaultCurve());
+      commit("reset curve");
+    },
+  });
 }

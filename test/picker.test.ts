@@ -9,7 +9,7 @@ import { wrapHuePi } from "../src/curve";
 import { KEY } from "../src/params";
 import { holdPickDrag, readingOf } from "../src/picker";
 import { initRuntime } from "../src/runtime";
-import type { CanvasPoint, DevelopStoreState, PickDragTool, SafelightAPI } from "../src/safelight";
+import type { CanvasPoint, DevelopState, PickDragTool, SafelightAPI } from "../src/safelight";
 import { initStore, store } from "../src/store";
 import { linearSrgbToHsb, srgbToLinear, type Vec3 } from "../src/ucs";
 import { fakeStore } from "./support/fake-store";
@@ -23,7 +23,7 @@ function rig() {
   const pickDrags: (PickDragTool | null)[] = [];
   const samples: { point: CanvasPoint; bag?: Record<string, unknown> }[] = [];
   let land: ((rgb: Rgb | null) => void) | null = null;
-  const develop = fakeStore<DevelopStoreState>({ photoId: "p1", paramBag: {} } as Partial<DevelopStoreState> as DevelopStoreState);
+  const develop = fakeStore<DevelopState>({ photoId: "p1", paramBag: {} } as Partial<DevelopState> as DevelopState);
   initRuntime({
     stores: { create: fakeStore, useDevelopStore: develop },
     develop: {

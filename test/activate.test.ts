@@ -14,7 +14,7 @@ import { paramsFromReference } from "./support/reference-params";
 import { V } from "./support/vectors";
 import type {
   CanvasTool,
-  DevelopStoreState,
+  DevelopState,
   PanelContribution,
   PickDragTool,
   ProcessingStageContribution,
@@ -37,7 +37,7 @@ interface Registered {
 
 function fakeApi() {
   const registered: Registered = { stages: [], panels: [], slots: [], unregisteredStages: [], unregisteredSlots: [], patches: [], canvasTools: [], pickDrags: [] };
-  const develop = fakeStore<DevelopStoreState>({
+  const develop = fakeStore<DevelopState>({
     photoId: null,
     paramBag: {},
     histogram: null,
@@ -46,7 +46,7 @@ function fakeApi() {
       registered.patches.push(patch);
       develop.setState((s) => ({ paramBag: { ...s.paramBag, ...patch } }));
     },
-  } as Partial<DevelopStoreState> as DevelopStoreState);
+  } as Partial<DevelopState> as DevelopState);
   const values = new Map<string, unknown>();
   const api = {
     version: 1,
@@ -78,7 +78,7 @@ describe("activate", () => {
     activate(api);
     expect(registered.stages.map((s) => s.id)).toEqual([STAGE_ID]);
     expect(registered.panels.map((p) => p.id)).toEqual(["colour-equaliser.panel"]);
-    expect(registered.panels[0].title).toBe("Colour Equaliser");
+    expect(registered.panels[0].title).toBe("Colour Equalizer");
     expect(registered.panels[0].defaultDock).toMatchObject({ module: "develop", direction: "right" });
     expect(typeof registered.panels[0].onReset).toBe("function");
     expect(registered.slots).toEqual([]);
@@ -112,6 +112,25 @@ describe("activate", () => {
     expect(registered.patches[0]).toEqual(deriveAll(p));
     develop.setState({ paramBag: deriveAll(p) });
     expect(registered.patches.length).toBe(1);
+  });
+
+  it("turns the gate off for a bag that holds it on but no curves, as presets from 1.2.0 saved", () => {
+    const { api, develop } = fakeApi();
+    activate(api);
+    develop.setState({ paramBag: { [KEY.whiteLevel]: 2, [KEY.interpolation]: 0, [KEY.on]: 1 } });
+    expect(develop.getState().paramBag[KEY.on]).toBe(0);
+    expect(develop.getState().paramBag[KEY.whiteLevel]).toBe(2);
+  });
+
+  it("drops the picker's reading when another photo opens, not on an edit", () => {
+    const { api, develop } = fakeApi();
+    activate(api);
+    develop.setState({ photoId: "a" });
+    store().getState().setPicker({ hue: 1, brightness: 0.5 });
+    develop.setState({ paramBag: { [KEY.whiteLevel]: 2 } });
+    expect(store().getState().picker).not.toBeNull();
+    develop.setState({ photoId: "b" });
+    expect(store().getState().picker).toBeNull();
   });
 
   it("holds core's pick-drag tool for Pick and a zoomable canvas tool for Adjust, one at a time", () => {

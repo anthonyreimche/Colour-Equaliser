@@ -1,12 +1,11 @@
 // The hue curves: Ansel's periodic monotone Hermite spline against samples
 // from the vendored splines.cpp, the value ↔ y mapping of the three channels,
-// the hue ↔ curve-x convention, and the node rules (add, move, remove, reset)
-// and the on-image scroll model from colorequal.c.
+// the hue ↔ curve-x convention, the on-image add rule and the on-image
+// scroll model from colorequal.c.
 
 import { describe, expect, it } from "vitest";
 import {
   MAX_NODES,
-  MIN_X_DISTANCE,
   SCROLL_SIGMA,
   addNode,
   channelValue,
@@ -15,10 +14,8 @@ import {
   curveXToHue,
   defaultCurve,
   hueToCurveX,
-  moveNode,
   normaliseNodes,
   periodicDistance,
-  removeNode,
   samplePeriodic,
   scrollCurve,
   scrollStep,
@@ -91,29 +88,13 @@ describe("node rules", () => {
     expect(addNode(late, 0.02, 0.7)!.index).toBe(0);
   });
 
-  it("never grows past 20 nodes nor shrinks below 2", () => {
+  it("never grows past 20 nodes", () => {
     let nodes = defaultCurve();
     for (let k = 0; k < 40; k++) {
       const next = addNode(nodes, (k + 0.5) / 40, 0.5);
       if (next) nodes = next.nodes;
     }
     expect(nodes.length).toBe(MAX_NODES);
-    expect(removeNode(nodesOf([[0, 0.5], [0.5, 0.5]]), 0)).toBeNull();
-    expect(removeNode(defaultCurve(), 2)!.length).toBe(7);
-  });
-
-  it("moves a node within its neighbours, the end nodes across the wrap", () => {
-    const d = defaultCurve();
-    expect(moveNode(d, 3, 0.255, 0.5)).toBeNull();
-    expect(moveNode(d, 3, 0.4, 1.4)![3]).toEqual({ x: 0.4, y: 1 });
-    // An end node is only measured against its wrap neighbour, as in Ansel.
-    expect(moveNode(d, 0, 0.99, 0.5)![0].x).toBe(0.99);
-    const tight = [...d];
-    tight[7] = { x: 0.995, y: 0.5 };
-    expect(moveNode(tight, 0, 0.001, 0.5)![0].x).toBeCloseTo(0.995 + MIN_X_DISTANCE - 1, 12);
-    // Clamped to 0.999 first, then kept 0.01 short of node 0 across the wrap.
-    const last = moveNode(d, 7, 0.9995, 0.5)!;
-    expect(last[7].x).toBeCloseTo(0.99, 12);
   });
 
   it("normalises wrapped and unsorted nodes for the shader", () => {

@@ -86,7 +86,7 @@ export function EqualiserTool() {
     if (commitTimer.current !== null) window.clearTimeout(commitTimer.current);
     commitTimer.current = window.setTimeout(() => {
       commitTimer.current = null;
-      void dev.getState().commitEdit("Colour Equaliser scroll");
+      void dev.getState().commitEdit("Colour Equalizer scroll");
     }, COMMIT_DELAY_MS);
   };
   useEffect(
@@ -94,7 +94,7 @@ export function EqualiserTool() {
       if (commitTimer.current === null) return;
       window.clearTimeout(commitTimer.current);
       commitTimer.current = null;
-      void dev.getState().commitEdit("Colour Equaliser scroll");
+      void dev.getState().commitEdit("Colour Equalizer scroll");
     },
     [],
   );
@@ -153,7 +153,7 @@ export function EqualiserTool() {
     const added = addNode(cur, x, samplePeriodic(cur, x));
     if (!added) return;
     dev.getState().setDynParams(deriveAll(withCurve(p, ring, channel, added.nodes)));
-    void dev.getState().commitEdit("Colour Equaliser add node");
+    void dev.getState().commitEdit("Colour Equalizer add node");
   };
 
   const style = {

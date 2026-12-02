@@ -146,4 +146,9 @@ describe("rederivePatch", () => {
     const partial = { [curveKey("midtones", "saturation", 0)]: [0, 0.5, 0.125, 0.9], [countKey("midtones", "saturation")]: 2 };
     expect(rederivePatch(partial)?.[KEY.on]).toBe(1);
   });
+
+  it("turns off a gate left on with no curves to drive it, touching nothing else", () => {
+    expect(rederivePatch({ [KEY.whiteLevel]: 2, [KEY.on]: 1 })).toEqual({ [KEY.on]: 0 });
+    expect(rederivePatch({ [KEY.whiteLevel]: 2, [KEY.on]: 0 })).toBeNull();
+  });
 });

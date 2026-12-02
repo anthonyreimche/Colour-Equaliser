@@ -7,7 +7,8 @@
 
 import { describe, expect, it } from "vitest";
 import { LATTICE_GLSL, LUT_GLSL, glslLiteral, inlineGlsl } from "../src/glsl";
-import { CHUNKS, KEY, STAGE_ID, curveKeys, stagePrefix4 } from "../src/params";
+import { DEFAULT_PARAMS } from "../src/model";
+import { CHUNKS, KEY, STAGE_ID, curveKeys, deriveAll, stagePrefix4 } from "../src/params";
 import { REFERENCE_SATURATION } from "../src/rings";
 import {
   ANCHOR_TEXELS,
@@ -39,13 +40,18 @@ describe("ringsStage", () => {
   const anchors = anchorsPass();
   const lattice = latticePass();
 
+  it("is dormant while the gate is off", () => {
+    expect(stage.dormantWhen).toEqual({ on: 0 });
+    expect((stage.uniforms ?? []).some((u) => u.key === "on" && u.default === 0)).toBe(true);
+  });
+
   it("runs again inside masks", () => {
     expect(stage.mask).toEqual({ maskable: true });
   });
 
   it("is one scene-linear stage after the sibling colour ports, in presets", () => {
     expect(stage.id).toBe(STAGE_ID);
-    expect(stage.name).toBe("Colour Equaliser");
+    expect(stage.name).toBe("Colour Equalizer");
     expect(stage.phase).toBe("scene-linear");
     expect(stage.priority).toBe(85);
     expect(stage.presetScope).toBe("global");
@@ -53,6 +59,14 @@ describe("ringsStage", () => {
     expect(stage.passes?.length).toBe(2);
     expect(stage.passes?.[0].iterations ?? 1).toBe(1);
     expect(stage.passes?.[1].iterations ?? 1).toBe(1);
+  });
+
+  it("hands presets every key it writes: the stage's uniforms plus the pass keys as data keys", () => {
+    // Core's preset list reads the stage's own uniforms and its dataKeys, not
+    // the passes' uniforms.
+    const qualify = (k: string) => (k.startsWith(`${STAGE_ID}.`) ? k : `${STAGE_ID}.${k}`);
+    const carried = new Set([...(stage.uniforms ?? []).map((u) => qualify(u.key)), ...(stage.dataKeys ?? []).map(qualify)]);
+    for (const key of Object.keys(deriveAll(DEFAULT_PARAMS))) expect(carried, key).toContain(key);
   });
 
   it("declares the curve chunks and counts on the anchors pass, the radii on the lattice pass, the rest inline", () => {

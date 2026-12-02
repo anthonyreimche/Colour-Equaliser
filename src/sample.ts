@@ -15,7 +15,8 @@
 
 import { KEY } from "./params";
 import { api } from "./runtime";
-import type { DevelopParams, DevelopStoreState, StoreApi } from "./safelight";
+import type { StoreApi } from "zustand";
+import type { DevelopParams, DevelopState } from "./safelight";
 import { store, type FrameSample, type SampledView, type Samples } from "./store";
 import { linearToSrgb, srgbToLinear, type Vec3 } from "./ucs";
 
@@ -92,7 +93,7 @@ export function brightnessLabel(brightness: number): string {
 }
 
 export interface SamplerDeps {
-  develop: StoreApi<DevelopStoreState>;
+  develop: StoreApi<DevelopState>;
   /** Where the view's frame sits; null before its first layout. */
   view: StoreApi<{ view: SampledView | null }>;
   /** A frame of the view (captureFrame), with `bag` over the photo's. */

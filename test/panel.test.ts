@@ -5,38 +5,53 @@
 // leave on the graph — belongs to the photo's own equaliser and is left out.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultCurve, type Channel, type CurveNode } from "../src/curve";
-import { EqualiserGraph, GRAPH_HINT } from "../src/Graph";
-import { AXIS_HEIGHT, INSET, plotGeometry } from "../src/graph-model";
+import {
+  defaultCurve,
+  MAX_NODE_X,
+  MAX_NODES,
+  MIN_NODES,
+  MIN_X_DISTANCE,
+  samplePeriodic,
+  type Channel,
+  type CurveNode,
+} from "../src/curve";
+import { FitTabs } from "../src/FitTabs";
+import { EqualiserGraph } from "../src/Graph";
+import { axisStops, PLOT_ASPECT } from "../src/graph-model";
 import { DEFAULT_PARAMS, type Params } from "../src/model";
 import { EqualiserTool } from "../src/Overlay";
 import { EqualiserPanel } from "../src/Panel";
 import { deriveAll, KEY, readParams } from "../src/params";
 import type { Ring } from "../src/rings";
 import { initRuntime } from "../src/runtime";
-import type { DevelopParams, DevelopStoreState, ParamScope, SafelightAPI } from "../src/safelight";
+import type { DevelopParams, DevelopState, NodeCurveEditorProps, NodeCurvePlot, ParamScope, SafelightAPI } from "../src/safelight";
 import { initStore, store } from "../src/store";
-import { fakeStore } from "./support/fake-store";
-import { findAll, renderer, stubDom, textOf, type Mounted } from "./support/render";
+import { fakeStore, histogram } from "./support/fake-store";
+import { fakeCanvas, findAll, renderer, stubDom, textOf, type Call, type Element, type Mounted } from "./support/render";
 
 const Slider = () => null;
 const Panel = () => null;
 const Button = () => null;
 const Select = () => null;
+const Field = () => null;
+const Section = () => null;
 const SegmentedControl = () => null;
 const Row = () => null;
 const Stack = () => null;
 const PickerIcon = () => null;
+const NodeCurveEditor = () => null;
 
 /** The API over a photo bag, inside a mask holding `maskBag` when one is given. */
 function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, unknown>) {
   const held = { pickDrag: false, canvasTool: false };
+  const prewarms: number[] = [];
   const commits: string[] = [];
   const captures: DevelopParams[] = [];
   const renders: Record<string, unknown>[] = [];
   const view = { rect: { x: 0, y: 0, w: 600, h: 400 } as { x: number; y: number; w: number; h: number } | null, nonce: 1 };
   const settings = new Map<string, unknown>();
-  const develop = fakeStore<DevelopStoreState>({
+  const frame = { point: (_el: Element, x: number, y: number) => ({ x, y }) };
+  const develop = fakeStore<DevelopState>({
     photoId: "p1",
     params: {} as DevelopParams,
     previewParams: null,
@@ -44,7 +59,7 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
     histogram: null,
     setDynParams: (patch) => develop.setState((s) => ({ paramBag: { ...s.paramBag, ...patch } })),
     commitEdit: async (label) => void commits.push(label),
-  });
+  } as Partial<DevelopState> as DevelopState);
   const mask = fakeStore({ bag: maskBag ?? {} });
   const theme = fakeStore({ activeId: "safelight-neutral" });
   const photoScope: ParamScope = {
@@ -69,10 +84,19 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
       set: (key: string, value: unknown) => void settings.set(key, value),
       onChange: () => () => undefined,
     },
-    components: { Slider, Panel, PickerIcon },
-    ui: { Button, Select, SegmentedControl, Row, Stack, tokens: { surface0: "rgb(30, 30, 30)", textMuted: "muted-token", textSecondary: "secondary-token" } },
+    components: { Slider, Panel, PickerIcon, NodeCurveEditor },
+    ui: {
+      Button,
+      Field,
+      Section,
+      Select,
+      SegmentedControl,
+      Row,
+      Stack,
+      tokens: { surface0: "rgb(30, 30, 30)", textMuted: "muted-token", textSecondary: "secondary-token", textXs: "xs-token" },
+    },
     stores: { create: fakeStore, useDevelopStore: develop, useThemeStore: theme },
-    cursors: { resolve: (token: string) => token },
+    cursors: { resolve: (token: string) => `themed-${token}` },
     develop: {
       captureFrame: (params: DevelopParams, options?: { paramBag?: Record<string, unknown> }) => {
         if (options?.paramBag) renders.push(options.paramBag);
@@ -80,14 +104,15 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
         return new Promise<ImageBitmap>(() => undefined);
       },
       useDevelopOverlay: () => view,
-      framePoint: (_el: Element, x: number, y: number) => ({ x, y }),
+      framePoint: (el: Element, x: number, y: number) => frame.point(el, x, y),
       useParamScope: () => (maskBag === undefined ? photoScope : maskScope),
       usePickDragHeld: () => held.pickDrag,
       useCanvasToolHeld: () => held.canvasTool,
+      prewarmStages: () => void prewarms.push(1),
     },
   } as unknown as SafelightAPI);
   initStore();
-  return { develop, mask, theme, commits, captures, renders, settings, held, view, mount };
+  return { develop, mask, theme, commits, captures, renders, settings, held, view, frame, mount, prewarms };
 }
 
 const withCurve = (ring: Ring, channel: Channel, nodes: readonly CurveNode[], p: Params = DEFAULT_PARAMS): Params => ({
@@ -133,7 +158,7 @@ describe("EqualiserPanel in the dock", () => {
     expect(store().getState().view?.rect).toEqual(r.view.rect);
     m.unmount();
     expect(store().getState().samples).toEqual({ input: null, output: null, view: null });
-    r.develop.setState({ histogram: { v: 2 } });
+    r.develop.setState({ histogram: histogram() });
     vi.runOnlyPendingTimers();
     expect(r.captures.length).toBe(1);
   });
@@ -147,19 +172,89 @@ describe("EqualiserPanel in the dock", () => {
     expect(adjust.props.title).toMatch(/Shift.*Alt/);
   });
 
-  it("colours its sample label and option labels from the ui tokens", () => {
+  it("sets its sample label in the ui tokens' colour and size, so Larger text reaches it", () => {
     const r = rig();
     const m = keep(r.mount(EqualiserPanel, {}));
-    expect(findAll(m.tree, (e) => e.type === "span").map((e) => (e.props.style as { color?: string }).color)).toEqual([
-      "muted-token",
-      "secondary-token",
+    const spans = findAll(m.tree, (e) => e.type === "span").map((e) => e.props.style as { color?: string; fontSize?: unknown });
+    expect(spans.map((s) => [s.color, s.fontSize])).toEqual([["muted-token", "xs-token"]]);
+  });
+
+  it("keeps Pick and Adjust on image one line each in a row of their own, the reading on its own line below", () => {
+    const r = rig();
+    store().getState().setPicker({ hue: 1, brightness: 0.55 });
+    const m = keep(r.mount(EqualiserPanel, {}));
+    const holdsButton = (e: Element) => e.children.some((c) => (c as Element | null)?.type === Button);
+    const rows = findAll(m.tree, (e) => e.type === Row && holdsButton(e));
+    expect(rows).toHaveLength(1);
+    const kids = rows[0].children.filter((c): c is Element => c != null);
+    expect(kids.map((k) => k.type)).toEqual([Button, Button]);
+    for (const b of kids) {
+      expect((b.props.style as { whiteSpace?: string }).whiteSpace).toBe("nowrap");
+      // The same content box in both, so the two buttons are one height.
+      expect((b.children[0] as Element).type).toBe(Row);
+    }
+    const reading = findAll(m.tree, (e) => e.type === "span")[0];
+    expect(findAll(rows[0], (e) => e === reading)).toEqual([]);
+    const text = textOf(reading).trim();
+    expect(text).toMatch(/midtones.*highlights/);
+    expect(reading.props.title).toBe(text);
+    expect(reading.props.style).toMatchObject({ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" });
+  });
+
+  it("gives Pick and Adjust on image one content height, the picker icon's, so the two buttons match at any text size", () => {
+    const r = rig();
+    const m = keep(r.mount(EqualiserPanel, {}));
+    const icon = findAll(m.tree, (e) => e.type === PickerIcon)[0];
+    const contents = findAll(m.tree, (e) => e.type === Button).map((b) => b.children[0] as Element);
+    expect(contents.map((c) => (c.props.style as { minHeight?: unknown } | undefined)?.minHeight)).toEqual([
+      icon.props.size,
+      icon.props.size,
     ]);
+  });
+
+  it("names each ring and channel tab in full, with a short name for a panel too narrow for the full ones", () => {
+    const r = rig();
+    const m = keep(r.mount(EqualiserPanel, {}));
+    expect(findAll(m.tree, (e) => e.type === FitTabs).map((e) => e.props.options)).toEqual([
+      [
+        { value: "shadows", label: "Shadows", short: "Shadows" },
+        { value: "midtones", label: "Midtones", short: "Mids" },
+        { value: "highlights", label: "Highlights", short: "Highs" },
+      ],
+      [
+        { value: "saturation", label: "Saturation", short: "Sat" },
+        { value: "brightness", label: "Brightness", short: "Bright" },
+        { value: "hue", label: "Hue", short: "Hue" },
+      ],
+    ]);
+  });
+
+  it("asks the renderer to build its stage ahead when it shows, so the first edit waits for no build", () => {
+    const r = rig();
+    keep(r.mount(EqualiserPanel, {}));
+    expect(r.prewarms).toHaveLength(1);
+  });
+
+  it("labels the interpolation with the kit Field, the Select inside it", () => {
+    const r = rig();
+    const m = keep(r.mount(EqualiserPanel, {}));
+    const field = findAll(m.tree, (e) => e.type === Field);
+    expect(field.map((e) => e.props.label)).toEqual(["Interpolation"]);
+    expect(findAll(field[0], (e) => e.type === Select).map((e) => e.props.ariaLabel)).toEqual(["Interpolation"]);
+  });
+
+  it("shows a slider's value on its step, leaving the bag as it is", () => {
+    const bag = { ...deriveAll(DEFAULT_PARAMS), [KEY.whiteLevel]: 1.0937 };
+    const r = rig(bag);
+    const m = keep(r.mount(EqualiserPanel, {}));
+    expect(findAll(m.tree, (e) => e.type === Slider && e.props.label === "White level")[0].props.value).toBe(1.09);
+    expect(r.develop.getState().paramBag[KEY.whiteLevel]).toBe(1.0937);
   });
 
   it("tabs the rings only, and keeps the options in a collapsed Options section below the graph", () => {
     const r = rig();
     const m = keep(r.mount(EqualiserPanel, {}));
-    const tabs = findAll(m.tree, (e) => e.type === SegmentedControl).map((e) =>
+    const tabs = findAll(m.tree, (e) => e.type === FitTabs).map((e) =>
       (e.props.options as { value: string }[]).map((o) => o.value),
     );
     expect(tabs).toEqual([
@@ -172,19 +267,45 @@ describe("EqualiserPanel in the dock", () => {
     expect(options.props).toMatchObject({ title: "Options", defaultOpen: false });
     expect(findAll(options, (e) => e.type === Slider).map((e) => e.props.label)).toEqual([
       "White level",
-      "Brightness smoothing",
-      "Saturation smoothing",
-      "Hue smoothing",
-      "Neutral protection",
+      "Neutrals",
+      "Brightness",
+      "Saturation",
+      "Hue",
     ]);
     expect(findAll(options, (e) => e.type === Select)).toHaveLength(1);
+  });
+
+  it("keeps the option labels short enough for one line, the smoothing radii under a Smoothing section, full names in tooltips", () => {
+    const r = rig();
+    const m = keep(r.mount(EqualiserPanel, {}));
+    const sliders = findAll(m.tree, (e) => e.type === Slider);
+    // Core's label column fits about 11 characters under Larger text.
+    for (const s of sliders) expect((s.props.label as string).length).toBeLessThanOrEqual(11);
+    for (const s of sliders) expect(s.props.title).toEqual(expect.any(String));
+    const smoothing = findAll(m.tree, (e) => e.type === Section && e.props.title === "Smoothing");
+    expect(smoothing).toHaveLength(1);
+    expect(findAll(smoothing[0], (e) => e.type === Slider).map((e) => e.props.label)).toEqual(["Brightness", "Saturation", "Hue"]);
+    expect(findAll(smoothing[0], (e) => e.props.role === "group").map((e) => e.props["aria-label"])).toEqual(["Smoothing"]);
+  });
+
+  it("names each option's history step in full", () => {
+    const r = rig();
+    const m = keep(r.mount(EqualiserPanel, {}));
+    for (const s of findAll(m.tree, (e) => e.type === Slider)) (s.props.onCommit as () => void)();
+    expect(r.commits).toEqual([
+      "Colour Equalizer white level",
+      "Colour Equalizer neutral protection",
+      "Colour Equalizer brightness smoothing",
+      "Colour Equalizer saturation smoothing",
+      "Colour Equalizer hue smoothing",
+    ]);
   });
 
   it("opens on Shadows when the saved tab is the Options tab of earlier releases", () => {
     const r = rig();
     r.settings.set("ring", "options");
     const m = keep(r.mount(EqualiserPanel, {}));
-    expect(findAll(m.tree, (e) => e.type === SegmentedControl)[0].props.value).toBe("shadows");
+    expect(findAll(m.tree, (e) => e.type === FitTabs)[0].props.value).toBe("shadows");
     expect(findAll(m.tree, (e) => e.type === EqualiserGraph).map((e) => e.props.ring)).toEqual(["shadows"]);
   });
 
@@ -242,10 +363,16 @@ describe("EqualiserPanel in a mask", () => {
     expect(r.renders).toEqual([]);
   });
 
+  it("leaves building ahead to the photo's own panel", () => {
+    const r = rig({}, {});
+    keep(r.mount(EqualiserPanel, {}));
+    expect(r.prewarms).toEqual([]);
+  });
+
   it("keeps the ring and channel tabs and the graph", () => {
     const r = rig({}, {});
     const m = keep(r.mount(EqualiserPanel, {}));
-    expect(findAll(m.tree, (e) => e.type === SegmentedControl).length).toBe(2);
+    expect(findAll(m.tree, (e) => e.type === FitTabs).length).toBe(2);
     expect(findAll(m.tree, (e) => e.type === EqualiserGraph).map((e) => [e.props.ring, e.props.channel])).toEqual([
       ["shadows", "saturation"],
     ]);
@@ -281,90 +408,170 @@ describe("EqualiserPanel in a mask", () => {
     white.onCommit();
     expect(r.mask.getState().bag).toEqual(deriveAll({ ...own, whiteLevel: 2.5 }));
     expect(r.develop.getState().paramBag).toEqual(photo);
-    expect(r.commits).toEqual(["mask: Colour Equaliser white level"]);
+    expect(r.commits).toEqual(["mask: Mask Colour Equalizer white level"]);
+  });
+
+  it("fits the mask card: no padding of its own, the options in a collapsible kit Section rather than a nested panel", () => {
+    const r = rig({}, {});
+    const m = keep(r.mount(EqualiserPanel, {}));
+    expect(findAll(m.tree, (e) => e.type === Panel)).toEqual([]);
+    const options = findAll(m.tree, (e) => e.type === Section && e.props.title === "Options");
+    expect(options).toHaveLength(1);
+    expect(options[0].props).toMatchObject({ collapsible: true, open: false });
+    expect(findAll(options[0], (e) => e.type === Slider)).toHaveLength(5);
+    for (const e of findAll(m.tree, (e) => e.type === Stack)) expect((e.props.style as { padding?: unknown } | undefined)?.padding).toBeUndefined();
+  });
+
+  it("remembers whether the mask's Options are open", () => {
+    const r = rig({}, {});
+    const m = keep(r.mount(EqualiserPanel, {}));
+    const options = findAll(m.tree, (e) => e.type === Section && e.props.title === "Options")[0];
+    (options.props.onOpenChange as (open: boolean) => void)(true);
+    const again = keep(r.mount(EqualiserPanel, {}));
+    expect(findAll(again.tree, (e) => e.type === Section && e.props.title === "Options")[0].props.open).toBe(true);
   });
 });
 
 describe("EqualiserGraph", () => {
-  const g = plotGeometry(240);
-  /** Node marks drawn on the canvas, as curve coordinates. */
-  const drawnNodes = (m: Mounted) =>
-    m.canvases[0].calls
-      .filter((c) => c.op === "arc" && (c.args[2] === 4 || c.args[2] === 5))
-      .map((c) => ({ x: ((c.args[0] as number) - INSET) / g.plotW, y: 1 - ((c.args[1] as number) - INSET) / g.plotH }));
-  /** Lines down the plot and the hue axis together: the picker's and the cursor's. */
-  const markLines = (m: Mounted) => {
-    const calls = m.canvases[0].calls;
-    return calls.filter(
+  type EditorProps = Partial<NodeCurveEditorProps<CurveNode>>;
+  const editorOf = (m: Mounted): EditorProps => {
+    const found = findAll(m.tree, (e) => e.type === NodeCurveEditor);
+    expect(found).toHaveLength(1);
+    return found[0].props as EditorProps;
+  };
+  const plot: NodeCurvePlot = { left: 8, top: 8, width: 200, height: 140, x: (v) => 8 + v * 200, y: (v) => 8 + (1 - v) * 140 };
+  const painted = (paint: ((ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => void) | undefined) => {
+    const canvas = fakeCanvas();
+    paint?.(canvas.getContext("2d"), plot);
+    return canvas.calls;
+  };
+  /** Lines down the whole plot: the picker's and the cursor's. */
+  const markLines = (calls: Call[]) =>
+    calls.filter(
       (c, i) =>
         c.op === "moveTo" &&
-        c.args[1] === INSET &&
+        c.args[1] === plot.top &&
         calls[i + 1]?.op === "lineTo" &&
         calls[i + 1].args[0] === c.args[0] &&
-        calls[i + 1].args[1] === INSET + g.plotH + AXIS_HEIGHT,
+        calls[i + 1].args[1] === plot.top + plot.height,
     ).length;
-  };
   const markBoth = () => {
     store().getState().setPicker({ hue: 1, brightness: 0.5 });
     store().getState().setMode("adjust");
     store().getState().setCursor({ hue: -2, inputRgb: [0.2, 0.3, 0.4], outputRgb: [0.3, 0.3, 0.3], local: { x: 5, y: 5 } });
   };
 
-  it("carries the how-to as the canvas's tooltip", () => {
+  it("edits the curve in core's node-curve editor, wrapping at the ends of the hue axis", () => {
+    const nodes = raised(0.8);
+    const r = rig(deriveAll(withCurve("shadows", "saturation", nodes)));
+    const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
+    expect(findAll(m.tree, (e) => e.type === "canvas")).toEqual([]);
+    const editor = editorOf(m);
+    expect(editor).toMatchObject({
+      label: "Saturation curve",
+      periodic: true,
+      baseline: 0.5,
+      minGap: MIN_X_DISTANCE,
+      minNodes: MIN_NODES,
+      maxNodes: MAX_NODES,
+      aspect: PLOT_ASPECT,
+    });
+    expect(editor.nodes).toEqual(nodes);
+    for (const x of [0, 0.13, 0.5, 0.97]) expect(editor.evaluate?.(x)).toBe(samplePeriodic(nodes, x));
+    expect(editor.axisGradient).toBe(
+      `linear-gradient(to right, ${axisStops("shadows", "saturation").map((s) => `${s.css} ${s.at * 100}%`).join(", ")})`,
+    );
+  });
+
+  it("writes a gesture's nodes live and commits each edit under its own name", () => {
     const r = rig();
     const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
-    expect(findAll(m.tree, (e) => e.type === "canvas")[0].props.title).toBe(GRAPH_HINT);
+    const editor = editorOf(m);
+    editor.onChange?.(raised(0.8));
+    expect(readParams(r.develop.getState().paramBag).curves.shadows.saturation).toEqual(raised(0.8));
+    expect(r.commits).toEqual([]);
+    for (const edit of ["add", "move", "remove", "flatten"] as const) editor.onCommit?.(edit);
+    expect(r.commits).toEqual([
+      "Colour Equalizer add node",
+      "Colour Equalizer curve",
+      "Colour Equalizer remove node",
+      "Colour Equalizer reset node",
+    ]);
   });
 
-  it("follows the active theme through the theme store, not the document's attributes", () => {
-    const observer = vi.fn(function Observer() {
-      return { observe: vi.fn(), disconnect: vi.fn() };
-    });
-    vi.stubGlobal("MutationObserver", observer);
+  it("keeps a node dragged to the right edge short of the wrap, so the nodes keep their order", () => {
     const r = rig();
-    const subscribe = vi.spyOn(r.theme, "subscribe");
-    const m = r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" });
-    expect(observer).not.toHaveBeenCalled();
-    expect(subscribe).toHaveBeenCalledTimes(1);
-    m.unmount();
+    const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
+    const nodes = defaultCurve().map((n, k, all) => (k === all.length - 1 ? { x: 1, y: 0.7 } : n));
+    editorOf(m).onChange?.(nodes);
+    const stored = readParams(r.develop.getState().paramBag).curves.shadows.saturation;
+    expect(stored[0]).toEqual(defaultCurve()[0]);
+    expect(stored[stored.length - 1]).toEqual({ x: MAX_NODE_X, y: 0.7 });
   });
 
-  it("in the dock marks the photo's picker and its on-image cursor", () => {
+  it("paints the ring's colours behind the curve, across the plot", () => {
+    const r = rig();
+    const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
+    const draws = painted(editorOf(m).paintBackground).filter((c) => c.op === "drawImage");
+    expect(draws.map((c) => c.args.slice(1))).toEqual([[plot.left, plot.top, plot.width, plot.height]]);
+  });
+
+  it("in the dock marks the photo's picker and its on-image cursor, the lines under the curve and the marker over it", () => {
     const r = rig();
     markBoth();
     const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
-    // The picker's line, then the cursor's: a dark outline under its colour.
-    expect(markLines(m)).toBe(3);
+    const editor = editorOf(m);
+    // The picker's line and the cursor's, each a dark outline under its colour.
+    expect(markLines(painted(editor.paintBackground))).toBe(4);
+    const over = painted(editor.paintOverlay);
+    expect(markLines(over)).toBe(0);
+    expect(over.filter((c) => c.op === "arc").length).toBeGreaterThan(0);
   });
 
-  it("in a mask draws the mask's curve, not the photo's", () => {
+  it("draws the picker's line light over a dark outline whatever the theme, since it sits on the ring's colours", () => {
+    for (const surface of ["rgb(30, 30, 30)", "rgb(240, 238, 230)"]) {
+      vi.stubGlobal("getComputedStyle", () => ({ backgroundColor: surface }));
+      const r = rig();
+      store().getState().setPicker({ hue: 1, brightness: 0.5 });
+      const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
+      const strokes = painted(editorOf(m).paintBackground)
+        .filter((c) => c.op === "set:strokeStyle")
+        .map((c) => c.args[0]);
+      expect(strokes).toEqual(["rgba(0, 0, 0, 0.75)", "rgba(255, 255, 255, 0.95)"]);
+    }
+  });
+
+  it("in a mask names its history steps as the mask's", () => {
+    const r = rig({}, {});
+    const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
+    editorOf(m).onCommit?.("move");
+    expect(r.commits).toEqual(["mask: Mask Colour Equalizer curve"]);
+  });
+
+  it("in a mask edits the mask's curve, not the photo's", () => {
     const own = raised(0.8);
     const r = rig(deriveAll(withCurve("shadows", "saturation", raised(0.2))), deriveAll(withCurve("shadows", "saturation", own)));
     const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
-    const drawn = drawnNodes(m);
-    expect(drawn.length).toBe(own.length);
-    drawn.forEach((n, k) => {
-      expect(n.x).toBeCloseTo(own[k].x, 9);
-      expect(n.y).toBeCloseTo(own[k].y, 9);
-    });
+    expect(editorOf(m).nodes).toEqual(own);
   });
 
   it("in a mask marks neither the photo's picker nor its on-image cursor", () => {
     const r = rig({}, {});
     markBoth();
     const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
-    expect(markLines(m)).toBe(0);
+    const editor = editorOf(m);
+    expect(markLines(painted(editor.paintBackground))).toBe(0);
+    expect(painted(editor.paintOverlay).filter((c) => c.op === "arc")).toEqual([]);
   });
 
-  it("in a mask resets the mask's curve on double-click, leaving the photo's alone", () => {
+  it("in a mask resets the mask's curve, leaving the photo's alone", () => {
     const photo = deriveAll(withCurve("shadows", "saturation", raised(0.2)));
     const own = withCurve("shadows", "saturation", raised(0.8));
     const r = rig(photo, deriveAll(own));
     const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
-    const canvas = findAll(m.tree, (e) => e.type === "canvas")[0].props as { onDoubleClick(): void };
-    canvas.onDoubleClick();
+    editorOf(m).onReset?.();
     expect(readParams(r.mask.getState().bag)).toEqual(readParams(deriveAll(withCurve("shadows", "saturation", defaultCurve(), own))));
     expect(r.develop.getState().paramBag).toEqual(photo);
-    expect(r.commits).toEqual(["mask: Colour Equaliser reset curve"]);
+    expect(r.commits).toEqual(["mask: Mask Colour Equalizer reset curve"]);
   });
 });

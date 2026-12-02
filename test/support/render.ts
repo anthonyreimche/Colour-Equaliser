@@ -37,7 +37,10 @@ function recordingContext(calls: Call[]): CanvasRenderingContext2D {
           calls.push({ op: String(op), args });
           return op === "createLinearGradient" ? gradient : undefined;
         },
-      set: () => true,
+      set: (_target, prop, value: unknown) => {
+        calls.push({ op: `set:${String(prop)}`, args: [value] });
+        return true;
+      },
     },
   ) as CanvasRenderingContext2D;
 }

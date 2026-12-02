@@ -17,8 +17,10 @@ export function api(): SafelightAPI {
 
 export function h<P extends object>(
   type: string | ComponentType<P>,
-  props?: (Attributes & P) | null,
+  props?: (Attributes & Partial<P>) | null,
   ...children: ReactNode[]
 ): ReactElement {
-  return api().react.createElement(type, props, ...children);
+  // Children come positionally, so props are Partial for the caller and whole
+  // again where React takes them.
+  return api().react.createElement(type as ComponentType<P>, props as (Attributes & P) | null | undefined, ...children);
 }

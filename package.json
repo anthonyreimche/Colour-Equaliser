@@ -1,8 +1,8 @@
 {
   "name": "safelight-colour-equaliser",
   "private": true,
-  "version": "1.2.0",
-  "description": "Colour Equaliser extension for Safelight — a port of Ansel's colour equalizer (three brightness rings of hue curves → an HLG Rec2020 colour lookup table).",
+  "version": "1.2.1",
+  "description": "Colour Equalizer extension for Safelight — three brightness rings of hue curves applied through an HLG Rec2020 colour lookup table.",
   "type": "module",
   "scripts": {
     "build": "vite build",
@@ -15,8 +15,11 @@
     "@types/react": "^19.2.17",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "zustand": "^5.1.0"
   },
-  "keywords": ["safelight-extension"],
+  "keywords": [
+    "safelight-extension"
+  ],
   "license": "GPL-3.0-or-later"
 }

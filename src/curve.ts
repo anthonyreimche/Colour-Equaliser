@@ -14,6 +14,11 @@ export interface CurveNode {
 /** In the panel's tab order. */
 export type Channel = "saturation" | "brightness" | "hue";
 export const CHANNELS: readonly Channel[] = ["saturation", "brightness", "hue"];
+export const CHANNEL_LABEL: Readonly<Record<Channel, string>> = {
+  saturation: "Saturation",
+  brightness: "Brightness",
+  hue: "Hue",
+};
 
 export const MAX_NODES = 20;
 export const DEFAULT_NODES = 8;
@@ -135,8 +140,9 @@ export function periodicDistance(a: number, b: number): number {
 
 /** _add_node: insert by x, refused within MIN_X_DISTANCE of a neighbour or
  *  at the node cap. Ansel measures only the linear neighbours; here the ends
- *  are also measured across the wrap, as moveNode does, so a node at the seam
- *  can neither crowd nor coincide with the first node (x = 1 is node 0). */
+ *  are also measured across the wrap, as the graph's editor does, so a node at
+ *  the seam can neither crowd nor coincide with the first node (x = 1 is
+ *  node 0). */
 export function addNode(nodes: readonly CurveNode[], x: number, y: number): { nodes: CurveNode[]; index: number } | null {
   if (nodes.length >= MAX_NODES) return null;
   let index = nodes.length;
@@ -155,34 +161,6 @@ export function addNode(nodes: readonly CurveNode[], x: number, y: number): { no
   const next = [...nodes];
   next.splice(index, 0, { x, y });
   return { nodes: next, index };
-}
-
-/** _move_selected_node: x clamped to [0, 0.999] and kept MIN_X_DISTANCE from
- *  the neighbours (the end nodes measured across the wrap, which can leave the
- *  first node's x negative, as in Ansel); an interior move that would cross a
- *  neighbour is refused. */
-export function moveNode(nodes: readonly CurveNode[], index: number, x: number, y: number): CurveNode[] | null {
-  const n = nodes.length;
-  let nx = x < 0 ? 0 : x > MAX_NODE_X ? MAX_NODE_X : x;
-  const ny = y < 0 ? 0 : y > 1 ? 1 : y;
-  if (index === 0) {
-    if (nx + 1 - nodes[n - 1].x < MIN_X_DISTANCE) nx = nodes[n - 1].x + MIN_X_DISTANCE - 1;
-  } else if (index === n - 1) {
-    if (nodes[0].x + 1 - nx < MIN_X_DISTANCE) nx = nodes[0].x + 1 - MIN_X_DISTANCE;
-  } else if (nx - nodes[index - 1].x < MIN_X_DISTANCE || nodes[index + 1].x - nx < MIN_X_DISTANCE) {
-    return null;
-  }
-  const next = [...nodes];
-  next[index] = { x: nx, y: ny };
-  return next;
-}
-
-/** The right-click removal: only above MIN_NODES. */
-export function removeNode(nodes: readonly CurveNode[], index: number): CurveNode[] | null {
-  if (nodes.length <= MIN_NODES || index < 0 || index >= nodes.length) return null;
-  const next = [...nodes];
-  next.splice(index, 1);
-  return next;
 }
 
 export type ScrollStep = "normal" | "coarse" | "fine";

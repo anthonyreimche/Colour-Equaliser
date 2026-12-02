@@ -7,28 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KEY } from "../src/params";
 import { brightnessLabel, displayCss, patchLinear, RETRY_MS, startSampler, type SamplerDeps } from "../src/sample";
 import type { FrameSample, Samples, SampledView } from "../src/store";
-import type { DevelopParams, DevelopStoreState, StateCreator, StoreApi } from "../src/safelight";
+import type { StoreApi } from "zustand";
+import type { DevelopParams, DevelopState } from "../src/safelight";
+import { fakeStore, histogram } from "./support/fake-store";
 import { linearToSrgb } from "../src/ucs";
-
-function fakeStore<T extends object>(init: StateCreator<T> | T): StoreApi<T> {
-  let state: T;
-  const listeners = new Set<(s: T, prev: T) => void>();
-  const set = (partial: Partial<T> | ((s: T) => Partial<T>)) => {
-    const prev = state;
-    state = { ...state, ...(typeof partial === "function" ? partial(state) : partial) };
-    for (const l of listeners) l(state, prev);
-  };
-  const get = () => state;
-  state = typeof init === "function" ? (init as StateCreator<T>)(set, get) : init;
-  const hook = ((selector?: (s: T) => unknown) => (selector ? selector(state) : state)) as StoreApi<T>;
-  hook.getState = get;
-  hook.setState = set;
-  hook.subscribe = (l) => {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  };
-  return hook;
-}
 
 describe("brightnessLabel", () => {
   it("reads where a brightness sits between Ansel's rings", () => {
@@ -81,7 +63,7 @@ describe("startSampler", () => {
   const VIEW: SampledView = { rect: { x: 10, y: 20, w: 300, h: 200 }, nonce: 1 };
 
   interface Rig {
-    develop: StoreApi<DevelopStoreState>;
+    develop: StoreApi<DevelopState>;
     view: StoreApi<{ view: SampledView | null }>;
     published: Samples[];
     inputBags: Record<string, unknown>[];
@@ -93,13 +75,13 @@ describe("startSampler", () => {
   }
 
   function rig(view: SampledView | null = VIEW, throttleMs = 150): Rig {
-    const develop = fakeStore<DevelopStoreState>({
+    const develop = fakeStore<DevelopState>({
       photoId: "p1",
       params: {} as DevelopParams,
       previewParams: null,
       paramBag: { [KEY.on]: 1, [KEY.whiteLevel]: 1 },
-      histogram: { v: 1 },
-    } as Partial<DevelopStoreState> as DevelopStoreState);
+      histogram: histogram(),
+    } as Partial<DevelopState> as DevelopState);
     const r: Rig = { develop, view: fakeStore({ view }), published: [], inputBags: [], captures: 0, failures: 0, blanks: 0, stop: () => undefined };
     const deps: SamplerDeps = {
       develop,
@@ -136,8 +118,8 @@ describe("startSampler", () => {
     expect(r.published[0].output?.width).toBe(8);
     expect(r.captures).toBe(1);
     expect(r.inputBags[0]).toEqual({ [KEY.on]: 0 });
-    r.develop.setState({ histogram: { v: 2 } });
-    r.develop.setState({ histogram: { v: 3 } });
+    r.develop.setState({ histogram: histogram() });
+    r.develop.setState({ histogram: histogram() });
     await vi.advanceTimersByTimeAsync(200);
     expect(r.published.length).toBe(2);
     r.develop.setState({ paramBag: { [KEY.on]: 1, [KEY.whiteLevel]: 2 } });
@@ -206,7 +188,7 @@ describe("startSampler", () => {
     expect(r.published[r.published.length - 1]).toEqual({ input: null, output: null, view: null });
     const n = r.published.length;
     r.stop();
-    r.develop.setState({ photoId: "p2", histogram: { v: 9 } });
+    r.develop.setState({ photoId: "p2", histogram: histogram() });
     r.view.setState({ view: { rect: VIEW.rect, nonce: 5 } });
     await vi.advanceTimersByTimeAsync(500);
     expect(r.published.length).toBe(n);

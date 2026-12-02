@@ -11,7 +11,7 @@ import { EqualiserPanel } from "./Panel";
 import { EXT_ID, KEY, curveKeys, rederivePatch, resetPatch } from "./params";
 import { holdPickDrag } from "./picker";
 import { api, initRuntime } from "./runtime";
-import type { DevelopStoreState, SafelightAPI } from "./safelight";
+import type { DevelopState, SafelightAPI } from "./safelight";
 import { allStages } from "./stage";
 import { initStore, store } from "./store";
 
@@ -23,7 +23,7 @@ let releaseTools: (() => void)[] = [];
 function reset(): void {
   const dev = api().stores.useDevelopStore.getState();
   dev.setDynParams(resetPatch());
-  void dev.commitEdit("Colour Equaliser reset");
+  void dev.commitEdit("Colour Equalizer reset");
 }
 
 export function activate(host: SafelightAPI): void {
@@ -36,7 +36,7 @@ export function activate(host: SafelightAPI): void {
 
   host.registerPanel({
     id: PANEL_ID,
-    title: "Colour Equaliser",
+    title: "Colour Equalizer",
     component: EqualiserPanel,
     defaultDock: { module: "develop", direction: "right", order: 7, width: 268 },
     modules: ["develop"],
@@ -50,7 +50,9 @@ export function activate(host: SafelightAPI): void {
   // A bag whose gate disagrees with its curves (a preset that carried only
   // some keys, an edit from another release) is re-derived live; the edit
   // itself is rewritten by the next commit, as any other change would be.
-  unsubscribe = host.stores.useDevelopStore.subscribe((state: DevelopStoreState, prev: DevelopStoreState) => {
+  unsubscribe = host.stores.useDevelopStore.subscribe((state: DevelopState, prev: DevelopState) => {
+    // A reading describes the photo it was taken on.
+    if (state.photoId !== prev.photoId) store().getState().setPicker(null);
     if (state.paramBag === prev.paramBag) return;
     const patch = rederivePatch(state.paramBag);
     if (patch) state.setDynParams(patch);

@@ -68,6 +68,7 @@ export function curveKeys(): string[] {
   return out;
 }
 
+/** The host's param bag: any key, any JSON value, from any release or preset; read only through num/readCurve guards. */
 export type Bag = Record<string, unknown>;
 export type Patch = Record<string, number | number[]>;
 
@@ -173,10 +174,14 @@ export function resetPatch(): Patch {
 
 /** A bag holding the equaliser's curves but a gate that disagrees with them
  *  (a preset that carried only some keys, an edit from another release) gets
- *  the whole patch re-derived; null when the bag has no equaliser keys or is
- *  already consistent. */
+ *  the whole patch re-derived, and a gate left on with no curves at all (a
+ *  preset saved before the curves were carried) is turned off; null when the
+ *  bag has no equaliser keys or is already consistent. */
 export function rederivePatch(bag: Bag): Patch | null {
-  if (!curveKeys().some((k) => k in bag)) return null;
+  if (!curveKeys().some((k) => k in bag)) {
+    const on = bag[KEY.on];
+    return on === undefined || on === 0 ? null : { [KEY.on]: 0 };
+  }
   const expected = deriveAll(readParams(bag));
   return bag[KEY.on] === expected[KEY.on] ? null : expected;
 }

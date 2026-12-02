@@ -1,54 +1,10 @@
-// The graph's pure geometry and background: Ansel's inset and axis strip,
-// pointer ↔ curve coordinates, the node hit radius, and the gradient the
-// ring's colours make behind each channel's curve (_graph_background_hsb).
+// The graph's background: the gradient the ring's colours make behind each
+// channel's curve (_graph_background_hsb).
 
 import { describe, expect, it } from "vitest";
-import { channelValue, curveXToHue, defaultCurve, wrapHuePi } from "../src/curve";
-import {
-  AXIS_HEIGHT,
-  GRADIENT_SLICES,
-  GRAPH_RES,
-  INSET,
-  NODE_HIT_PX,
-  PLOT_ASPECT,
-  backgroundHsb,
-  backgroundImage,
-  backgroundSaturation,
-  nearestNode,
-  plotGeometry,
-  toPlot,
-} from "../src/graph-model";
+import { channelValue, curveXToHue, wrapHuePi } from "../src/curve";
+import { GRADIENT_SLICES, GRAPH_RES, backgroundHsb, backgroundImage, backgroundSaturation } from "../src/graph-model";
 import { REFERENCE_SATURATION } from "../src/rings";
-
-describe("plotGeometry", () => {
-  it("keeps Ansel's inset and axis strip around a 0.7 plot", () => {
-    expect([INSET, AXIS_HEIGHT, PLOT_ASPECT]).toEqual([4, 14, 0.7]);
-    const g = plotGeometry(252);
-    expect(g).toEqual({ width: 252, height: 198, plotW: 244, plotH: 176 });
-  });
-
-  it("maps the plot's corners to the curve's and flags the axis strip", () => {
-    const g = plotGeometry(252);
-    expect(toPlot(g, INSET, INSET)).toEqual({ x: 0, y: 1, onAxis: false });
-    expect(toPlot(g, INSET + g.plotW, INSET + g.plotH)).toEqual({ x: 1, y: 0, onAxis: false });
-    expect(toPlot(g, -20, 5000)).toEqual({ x: 0, y: 0, onAxis: true });
-    expect(toPlot(g, INSET + g.plotW / 2, INSET + g.plotH + 5).onAxis).toBe(true);
-  });
-});
-
-describe("nearestNode", () => {
-  it("selects a node within 10 px and nothing further", () => {
-    const g = plotGeometry(252);
-    const nodes = defaultCurve();
-    const px = INSET + nodes[3].x * g.plotW;
-    const py = INSET + (1 - nodes[3].y) * g.plotH;
-    expect(NODE_HIT_PX).toBe(10);
-    expect(nearestNode(nodes, g, px, py)).toBe(3);
-    expect(nearestNode(nodes, g, px + 6, py - 6)).toBe(3);
-    expect(nearestNode(nodes, g, px, py + 15)).toBe(-1);
-    expect(nearestNode([], g, px, py)).toBe(-1);
-  });
-});
 
 describe("background", () => {
   it("shows what each channel's curve does to the ring", () => {

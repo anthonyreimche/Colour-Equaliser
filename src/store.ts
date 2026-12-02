@@ -5,7 +5,7 @@
 // zustand `create` so the components subscribe like core.
 
 import { api } from "./runtime";
-import type { OverlayRect2, StoreApi } from "./safelight";
+import type { AppStore, OverlayRect2 } from "./safelight";
 import type { Vec3 } from "./ucs";
 
 /** What the develop-canvas overlay is doing: picking a hue for the graphs,
@@ -65,7 +65,7 @@ export interface UiState {
   setPicker(picker: Picker | null): void;
 }
 
-let current: StoreApi<UiState> | null = null;
+let current: AppStore<UiState> | null = null;
 
 export function initStore(): void {
   current = api().stores.create<UiState>((set) => ({
@@ -82,7 +82,7 @@ export function initStore(): void {
   }));
 }
 
-export function store(): StoreApi<UiState> {
+export function store(): AppStore<UiState> {
   if (!current) throw new Error("[colour-equaliser] store() called before activate()");
   return current;
 }
