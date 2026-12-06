@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  curveXToHue,
   defaultCurve,
   MAX_NODE_X,
   MAX_NODES,
@@ -17,15 +18,17 @@ import {
 } from "../src/curve";
 import { FitTabs } from "../src/FitTabs";
 import { EqualiserGraph } from "../src/Graph";
-import { axisStops, PLOT_ASPECT } from "../src/graph-model";
+import { backgroundSaturation, PLOT_ASPECT } from "../src/graph-model";
 import { DEFAULT_PARAMS, type Params } from "../src/model";
 import { EqualiserTool } from "../src/Overlay";
 import { EqualiserPanel } from "../src/Panel";
 import { deriveAll, KEY, readParams } from "../src/params";
-import type { Ring } from "../src/rings";
+import { RING_BRIGHTNESS, type Ring } from "../src/rings";
 import { initRuntime } from "../src/runtime";
 import type { DevelopParams, DevelopState, NodeCurveEditorProps, NodeCurvePlot, ParamScope, SafelightAPI } from "../src/safelight";
 import { initStore, store } from "../src/store";
+import { hsbToDisplaySrgb } from "../src/ucs";
+import { gradients } from "./support/gradients";
 import { fakeStore, histogram } from "./support/fake-store";
 import { fakeCanvas, findAll, renderer, stubDom, textOf, type Call, type Element, type Mounted } from "./support/render";
 
@@ -94,6 +97,7 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
       SegmentedControl,
       Row,
       Stack,
+      gradients,
       tokens: { surface0: "rgb(30, 30, 30)", textMuted: "muted-token", textSecondary: "secondary-token", textXs: "xs-token" },
     },
     stores: { create: fakeStore, useDevelopStore: develop, useThemeStore: theme },
@@ -475,8 +479,11 @@ describe("EqualiserGraph", () => {
     });
     expect(editor.nodes).toEqual(nodes);
     for (const x of [0, 0.13, 0.5, 0.97]) expect(editor.evaluate?.(x)).toBe(samplePeriodic(nodes, x));
-    expect(editor.axisGradient).toBe(
-      `linear-gradient(to right, ${axisStops("shadows", "saturation").map((s) => `${s.css} ${s.at * 100}%`).join(", ")})`,
+    const hsb = (x: number) => [curveXToHue(x), backgroundSaturation("saturation", "shadows"), RING_BRIGHTNESS.shadows] as const;
+    expect(editor.axisGradient).toBe(gradients.sample((x) => hsbToDisplaySrgb([...hsb(x)]), 37));
+    const drawn = [...editor.axisGradient!.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map((m) => [Number(m[1]), Number(m[2]), Number(m[3])]);
+    expect(drawn).toEqual(
+      Array.from({ length: 37 }, (_, i) => hsbToDisplaySrgb([...hsb(i / 36)]).map((v) => Math.round(v * 255))),
     );
   });
 

@@ -19,7 +19,7 @@ import {
   type Channel,
   type CurveNode,
 } from "./curve";
-import { PLOT_ASPECT, axisStops, backgroundImage } from "./graph-model";
+import { PLOT_ASPECT, axisColour, backgroundImage } from "./graph-model";
 import { historyLabel } from "./history";
 import { deriveAll, readParams } from "./params";
 import type { Ring } from "./rings";
@@ -138,6 +138,9 @@ export interface GraphProps {
   channel: Channel;
 }
 
+/** The axis strip is drawn from this many colours, ends included. */
+const AXIS_STOPS = 37;
+
 export function EqualiserGraph({ ring, channel }: GraphProps) {
   const { NodeCurveEditor } = api().components;
   const scope = api().develop.useParamScope();
@@ -154,7 +157,6 @@ export function EqualiserGraph({ ring, channel }: GraphProps) {
     scope.setParams(deriveAll({ ...p, curves: { ...p.curves, [ring]: { ...p.curves[ring], [channel]: kept } } }));
   };
   const commit = (what: string) => scope.commit(historyLabel(inMask, what));
-  const stops = axisStops(ring, channel).map((s) => `${s.css} ${s.at * 100}%`);
 
   return h(NodeCurveEditor<CurveNode>, {
     label: `${CHANNEL_LABEL[channel]} curve`,
@@ -166,7 +168,7 @@ export function EqualiserGraph({ ring, channel }: GraphProps) {
     minNodes: MIN_NODES,
     maxNodes: MAX_NODES,
     aspect: PLOT_ASPECT,
-    axisGradient: `linear-gradient(to right, ${stops.join(", ")})`,
+    axisGradient: api().ui.gradients.sample(axisColour(ring, channel), AXIS_STOPS),
     paintBackground: (ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => {
       ctx.drawImage(backgroundCanvas(ring, channel), plot.left, plot.top, plot.width, plot.height);
       paintLines(ctx, plot, picker, cursor);

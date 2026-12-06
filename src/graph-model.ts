@@ -67,16 +67,11 @@ export function backgroundImage(ring: Ring, channel: Channel): BackgroundImage {
   return image;
 }
 
-/** The axis strip's colours: the ring at the reference saturation across the
- *  hue axis, as CSS stops. */
-export function axisStops(ring: Ring, channel: Channel, count = 36): { at: number; css: string }[] {
+/** The axis strip's colour at a place along the hue axis, 0 to 1: the ring at
+ *  the reference saturation. */
+export function axisColour(ring: Ring, channel: Channel): (at: number) => Vec3 {
   const brightness = RING_BRIGHTNESS[ring];
   const saturation = backgroundSaturation(channel, ring);
-  const stops: { at: number; css: string }[] = [];
-  for (let i = 0; i <= count; i++) {
-    const at = i / count;
-    const rgb = hsbToDisplaySrgb([curveXToHue(at), saturation, brightness]);
-    stops.push({ at, css: `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})` });
-  }
-  return stops;
+  return (at) => hsbToDisplaySrgb([curveXToHue(at), saturation, brightness]);
 }
+
