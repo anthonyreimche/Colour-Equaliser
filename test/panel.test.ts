@@ -38,7 +38,7 @@ const Section = () => null;
 const SegmentedControl = () => null;
 const Row = () => null;
 const Stack = () => null;
-const PickerIcon = () => null;
+const PickerButton = () => null;
 const NodeCurveEditor = () => null;
 
 /** The API over a photo bag, inside a mask holding `maskBag` when one is given. */
@@ -84,9 +84,10 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
       set: (key: string, value: unknown) => void settings.set(key, value),
       onChange: () => () => undefined,
     },
-    components: { Slider, Panel, PickerIcon, NodeCurveEditor },
+    components: { Slider, Panel, NodeCurveEditor },
     ui: {
       Button,
+      PickerButton,
       Field,
       Section,
       Select,
@@ -121,7 +122,10 @@ const withCurve = (ring: Ring, channel: Channel, nodes: readonly CurveNode[], p:
 });
 const raised = (y: number) => defaultCurve().map((n, k) => (k === 2 ? { ...n, y } : n));
 
-const buttons = (m: Mounted) => findAll(m.tree, (e) => e.type === Button).map((e) => textOf(e).trim());
+const buttons = (m: Mounted) =>
+  findAll(m.tree, (e) => e.type === Button || e.type === PickerButton).map((e) =>
+    e.type === PickerButton ? "Picker" : textOf(e).trim(),
+  );
 
 let mounted: Mounted | null = null;
 const keep = (m: Mounted) => (mounted = m);
@@ -140,7 +144,7 @@ describe("EqualiserPanel in the dock", () => {
     vi.useFakeTimers();
     const r = rig();
     const m = keep(r.mount(EqualiserPanel, {}));
-    expect(buttons(m)).toEqual(["Pick", "Adjust on image"]);
+    expect(buttons(m)).toEqual(["Picker", "Adjust on image"]);
     expect(textOf(m.tree)).toContain("No sample");
     vi.runOnlyPendingTimers();
     expect(r.captures).toEqual([]);
@@ -179,20 +183,17 @@ describe("EqualiserPanel in the dock", () => {
     expect(spans.map((s) => [s.color, s.fontSize])).toEqual([["muted-token", "xs-token"]]);
   });
 
-  it("keeps Pick and Adjust on image one line each in a row of their own, the reading on its own line below", () => {
+  it("keeps Picker and Adjust on image one line each in a row of their own, the reading on its own line below", () => {
     const r = rig();
     store().getState().setPicker({ hue: 1, brightness: 0.55 });
     const m = keep(r.mount(EqualiserPanel, {}));
-    const holdsButton = (e: Element) => e.children.some((c) => (c as Element | null)?.type === Button);
+    const holdsButton = (e: Element) => e.children.some((c) => (c as Element | null)?.type === PickerButton);
     const rows = findAll(m.tree, (e) => e.type === Row && holdsButton(e));
     expect(rows).toHaveLength(1);
     const kids = rows[0].children.filter((c): c is Element => c != null);
-    expect(kids.map((k) => k.type)).toEqual([Button, Button]);
-    for (const b of kids) {
-      expect((b.props.style as { whiteSpace?: string }).whiteSpace).toBe("nowrap");
-      // The same content box in both, so the two buttons are one height.
-      expect((b.children[0] as Element).type).toBe(Row);
-    }
+    expect(kids.map((k) => k.type)).toEqual([PickerButton, Button]);
+    expect((kids[1].props.style as { whiteSpace?: string }).whiteSpace).toBe("nowrap");
+    expect((kids[1].children[0] as Element).type).toBe(Row);
     const reading = findAll(m.tree, (e) => e.type === "span")[0];
     expect(findAll(rows[0], (e) => e === reading)).toEqual([]);
     const text = textOf(reading).trim();
@@ -201,15 +202,11 @@ describe("EqualiserPanel in the dock", () => {
     expect(reading.props.style).toMatchObject({ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" });
   });
 
-  it("gives Pick and Adjust on image one content height, the picker icon's, so the two buttons match at any text size", () => {
+  it("gives Adjust on image the content height of core's Picker button's 11px icon, so the two match at any text size", () => {
     const r = rig();
     const m = keep(r.mount(EqualiserPanel, {}));
-    const icon = findAll(m.tree, (e) => e.type === PickerIcon)[0];
-    const contents = findAll(m.tree, (e) => e.type === Button).map((b) => b.children[0] as Element);
-    expect(contents.map((c) => (c.props.style as { minHeight?: unknown } | undefined)?.minHeight)).toEqual([
-      icon.props.size,
-      icon.props.size,
-    ]);
+    const adjust = findAll(m.tree, (e) => e.type === Button)[0].children[0] as Element;
+    expect((adjust.props.style as { minHeight?: unknown }).minHeight).toBe(11);
   });
 
   it("names each ring and channel tab in full, with a short name for a panel too narrow for the full ones", () => {
@@ -309,14 +306,14 @@ describe("EqualiserPanel in the dock", () => {
     expect(findAll(m.tree, (e) => e.type === EqualiserGraph).map((e) => e.props.ring)).toEqual(["shadows"]);
   });
 
-  it("shows Pick as a kit Button with the picker icon, active while picking", () => {
+  it("shows Picker as core's PickerButton, active while picking, its tooltip saying what the pick does", () => {
     const r = rig();
     r.held.pickDrag = true;
     store().getState().setMode("pick");
     const m = keep(r.mount(EqualiserPanel, {}));
-    const pick = findAll(m.tree, (e) => e.type === Button && textOf(e).trim() === "Pick")[0];
-    expect(findAll(pick, (e) => e.type === PickerIcon)).toHaveLength(1);
+    const pick = findAll(m.tree, (e) => e.type === PickerButton)[0];
     expect(pick.props.active).toBe(true);
+    expect(pick.props.title).toBe("Mark a colour from the image on the graphs (Esc cancels)");
   });
 
   it("ends Pick once core lets the pick-drag tool go (Esc, another picker), not while it holds it", () => {

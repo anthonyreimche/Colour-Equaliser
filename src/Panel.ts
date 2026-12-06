@@ -116,9 +116,9 @@ const CHANNEL_SHORT: Readonly<Record<Channel, string>> = {
   brightness: "Bright",
   hue: "Hue",
 };
-/** The picker icon's size, and the content height both tool buttons share so
- *  a text line shorter than the icon leaves them one height. */
-const ICON = 12;
+/** The height of core's Picker button's icon, which Adjust on image's label
+ *  matches so a text line shorter than it leaves the two buttons one height. */
+const ICON = 11;
 const INTERPOLATION_LABEL = ["Tetrahedral", "Trilinear", "Pyramid"] as const;
 
 /** The saved ring tab; Shadows for anything else, such as the Options tab
@@ -135,8 +135,8 @@ export function readChannel(): Channel {
 
 export function EqualiserPanel() {
   const { useEffect, useState } = api().react;
-  const { Panel, Slider, PickerIcon } = api().components;
-  const { Button, Field, Section, Select, Row, Stack, tokens } = api().ui;
+  const { Panel, Slider } = api().components;
+  const { Button, PickerButton, Field, Section, Select, Row, Stack, tokens } = api().ui;
   const scope = api().develop.useParamScope();
   const inMask = scope.maskId !== null;
   const mode = store()((s) => s.mode);
@@ -242,7 +242,7 @@ export function EqualiserPanel() {
 
   const toggle = (which: "pick" | "adjust") => store().getState().setMode(mode === which ? null : which);
 
-  // The buttons never wrap and share one content box at least the icon's
+  // The buttons never wrap and share one content height, the icon's
   // height, so the row keeps one height at any dock width and text size; the
   // reading has a line of its own.
   const reading = picker ? brightnessLabel(picker.brightness) : "No sample";
@@ -253,16 +253,12 @@ export function EqualiserPanel() {
       Row,
       { gap: 6 },
       h(
-        Button,
+        PickerButton,
         {
-          size: "sm",
           active: mode === "pick",
-          "aria-pressed": mode === "pick",
           title: "Mark a colour from the image on the graphs (Esc cancels)",
-          style: { whiteSpace: "nowrap" },
           onClick: () => toggle("pick"),
         },
-        h(Row, { gap: 4, align: "center", style: { minHeight: ICON } }, h(PickerIcon, { size: ICON }), "Pick"),
       ),
       h(
         Button,

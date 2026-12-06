@@ -48,7 +48,7 @@ In this order:
   back on the centre line; **double-click** resets the curve to eight flat
   nodes. With Keyboard canvas editing on, the arrows nudge the selected node.
   A gesture commits once it ends.
-- **Pick**: click a spot in the image to mark its hue on every graph; the line
+- **Picker**: click a spot in the image to mark its hue on every graph; the line
   under the buttons reports where its brightness sits between the rings ("40%
   shadows, 60% midtones"). Esc cancels. Opening another photo clears the
   reading.
@@ -65,7 +65,7 @@ In this order:
   tooltip gives its full name.
 - **In masks:** add Colour Equalizer to a mask from the Masking panel's Adjust
   tab to run a second equalizer inside that mask only, with its own curves and
-  options. The mask's panel has everything the dock's has except Pick, Adjust
+  options. The mask's panel has everything the dock's has except Picker, Adjust
   on image and the marks they leave on the graph, which read the photo for its
   own equalizer. Its history steps read "Mask Colour Equalizer …". It needs
   the current processing: on a photo edited in an
@@ -85,7 +85,7 @@ a bit-exact no-op.
 Install from the Safelight **Extensions** window, or load this folder via
 Developer Tools ▸ Extensions during development. A **Colour Equalizer** panel
 appears in Develop (right dock). Build from source with `npm install && npm run
-build` (outputs `dist/index.js`). Needs Safelight 3.2.9 or later.
+build` (outputs `dist/index.js`). Needs Safelight 3.2.10 or later.
 
 ## Licence & credits
 

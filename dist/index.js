@@ -110,33 +110,33 @@ var f = d(s, c), p = n(f), m = t(p, r), h = t(i, f), g = {
 function _(e) {
 	return e <= 0 ? 0 : e <= 1 / 12 ? Math.sqrt(3 * e) : g.a * Math.log(12 * e - g.b) + g.c;
 }
-var v = 2.098883786377, y = .631651345306265, ee = 1.12426773749357, b = 1.5831518565279648, te = 15.932993652962535, x = .6523997524738018, ne = .6007557017508491, S = .8322850678616855, C = 1.33654221029386, re = [
+var v = 2.098883786377, y = .631651345306265, ee = 1.12426773749357, b = 1.5831518565279648, te = 15.932993652962535, x = .6523997524738018, ne = .6007557017508491, re = .8322850678616855, S = 1.33654221029386, ie = [
 	-.783941002840055,
 	.745273540913283,
 	.318707282433486
-], ie = [
+], ae = [
 	.277512987809202,
 	-.205375866083878,
 	2.16743692732158
-], ae = [
+], oe = [
 	.153836578598858,
 	-.165478376301988,
 	.291320554395942
-], w = [1.39656225667, 1.4513954287], T = [1.49217352929, 1.52488637914], E = [
+], C = [1.39656225667, 1.4513954287], w = [1.49217352929, 1.52488637914], T = [
 	-1.124983854323892,
 	-.980483721769325,
 	1.86323315098672,
 	1.971853092390862
-], D = [
+], E = [
 	-5.037522385190711,
 	-2.504856328185843,
 	4.760029407436461,
 	2.874012963239247
-], oe = [
+], se = [
 	.167171472114775,
 	-.150959086409163,
 	.940254742367256
-], se = [
+], D = [
 	.141299802443708,
 	-.155185060382272,
 	1
@@ -182,8 +182,8 @@ function he(e) {
 		0,
 		0
 	];
-	for (let n = 0; n < 3; n++) t[n] = re[n] * e[0] + ie[n] * e[1] + ae[n];
-	let n = me(t[2]), r = t[0] / n, i = t[1] / n, a = w[0] * r / (Math.abs(r) + T[0]), o = w[1] * i / (Math.abs(i) + T[1]), s = E[0] * a + E[1] * o, c = E[2] * a + E[3] * o, l = ue(e[2]), u = s * s + c * c;
+	for (let n = 0; n < 3; n++) t[n] = ie[n] * e[0] + ae[n] * e[1] + oe[n];
+	let n = me(t[2]), r = t[0] / n, i = t[1] / n, a = C[0] * r / (Math.abs(r) + w[0]), o = C[1] * i / (Math.abs(i) + w[1]), s = T[0] * a + T[1] * o, c = T[2] * a + T[3] * o, l = ue(e[2]), u = s * s + c * c;
 	return [
 		l / k,
 		te * l ** +x * u ** +ne / k,
@@ -191,12 +191,12 @@ function he(e) {
 	];
 }
 function ge(e) {
-	let t = e[0] * k, n = t > 0 ? (e[1] * k / (te * t ** +x)) ** S : 0, r = n * Math.cos(e[2]), i = n * Math.sin(e[2]), a = D[0] * r + D[1] * i, o = D[2] * r + D[3] * i, s = -T[0] * a / (Math.abs(a) - w[0]), c = -T[1] * o / (Math.abs(o) - w[1]), l = [
+	let t = e[0] * k, n = t > 0 ? (e[1] * k / (te * t ** +x)) ** re : 0, r = n * Math.cos(e[2]), i = n * Math.sin(e[2]), a = E[0] * r + E[1] * i, o = E[2] * r + E[3] * i, s = -w[0] * a / (Math.abs(a) - C[0]), c = -w[1] * o / (Math.abs(o) - C[1]), l = [
 		0,
 		0,
 		0
 	];
-	for (let e = 0; e < 3; e++) l[e] = oe[e] * s + se[e] * c + ce[e];
+	for (let e = 0; e < 3; e++) l[e] = se[e] * s + D[e] * c + ce[e];
 	let u = me(l[2]);
 	return [
 		l[0] / u,
@@ -205,7 +205,7 @@ function ge(e) {
 	];
 }
 function _e(e) {
-	let t = e[0] * (e[1] ** +C + 1);
+	let t = e[0] * (e[1] ** +S + 1);
 	return [
 		e[2],
 		t > 0 ? e[1] / t : 0,
@@ -215,7 +215,7 @@ function _e(e) {
 function ve(e) {
 	let t = e[1] * e[2];
 	return [
-		e[2] / (t ** +C + 1),
+		e[2] / (t ** +S + 1),
 		t,
 		e[0]
 	];
@@ -1006,7 +1006,7 @@ var X = {
 	saturation: "Sat",
 	brightness: "Bright",
 	hue: "Hue"
-}, Ut = 12, Wt = [
+}, Ut = 11, Wt = [
 	"Tetrahedral",
 	"Trilinear",
 	"Pyramid"
@@ -1020,7 +1020,7 @@ function Kt() {
 	return M.includes(e) ? e : "saturation";
 }
 function qt() {
-	let { useEffect: e, useState: t } = G().react, { Panel: n, Slider: r, PickerIcon: i } = G().components, { Button: a, Field: o, Section: s, Select: c, Row: l, Stack: u, tokens: d } = G().ui, f = G().develop.useParamScope(), p = f.maskId !== null, m = q()((e) => e.mode), h = q()((e) => e.picker), g = G().develop.usePickDragHeld(), _ = G().develop.useCanvasToolHeld(), v = G().stores.useDevelopStore((e) => e.photoId), [y, ee] = t(Gt), [b, te] = t(Kt), [x, ne] = t(() => G().settings.get(X.maskOptionsOpen, !1));
+	let { useEffect: e, useState: t } = G().react, { Panel: n, Slider: r } = G().components, { Button: i, PickerButton: a, Field: o, Section: s, Select: c, Row: l, Stack: u, tokens: d } = G().ui, f = G().develop.useParamScope(), p = f.maskId !== null, m = q()((e) => e.mode), h = q()((e) => e.picker), g = G().develop.usePickDragHeld(), _ = G().develop.useCanvasToolHeld(), v = G().stores.useDevelopStore((e) => e.photoId), [y, ee] = t(Gt), [b, te] = t(Kt), [x, ne] = t(() => G().settings.get(X.maskOptionsOpen, !1));
 	e(() => p ? void 0 : () => q().getState().setMode(null), [p]), e(() => {
 		p || G().develop.prewarmStages();
 	}, [p, v]), e(() => {
@@ -1031,21 +1031,21 @@ function qt() {
 		g,
 		_
 	]);
-	let S = U(f.getParams()), C = () => U(f.getParams()), re = (e) => f.setParams(W(e)), ie = (e) => f.commit($e(p, e)), ae = ({ key: e, label: t, name: n, title: i, min: a, max: o, step: s }) => K(r, {
+	let re = U(f.getParams()), S = () => U(f.getParams()), ie = (e) => f.setParams(W(e)), ae = (e) => f.commit($e(p, e)), oe = ({ key: e, label: t, name: n, title: i, min: a, max: o, step: s }) => K(r, {
 		key: e,
 		label: t,
 		title: i,
-		value: zt(S[e], s),
+		value: zt(re[e], s),
 		min: a,
 		max: o,
 		step: s,
 		defaultValue: R[e],
-		onChange: (t) => re({
-			...C(),
+		onChange: (t) => ie({
+			...S(),
 			[e]: t
 		}),
-		onCommit: () => ie(n)
-	}), w = K(It, {
+		onCommit: () => ae(n)
+	}), C = K(It, {
 		key: "rings",
 		value: y,
 		options: I.map((e) => ({
@@ -1056,32 +1056,32 @@ function qt() {
 		onChange: (e) => {
 			ee(e), G().settings.set(X.ring, e);
 		}
-	}), T = K(u, { gap: 6 }, K(u, {
+	}), w = K(u, { gap: 6 }, K(u, {
 		key: "general",
 		gap: 2
-	}, ...Lt.map(ae)), K(s, {
+	}, ...Lt.map(oe)), K(s, {
 		key: "smoothing",
 		title: "Smoothing"
 	}, K("div", {
 		role: "group",
 		"aria-label": "Smoothing"
-	}, K(u, { gap: 2 }, ...Rt.map(ae)))), K(o, {
+	}, K(u, { gap: 2 }, ...Rt.map(oe)))), K(o, {
 		key: "interpolation",
 		label: "Interpolation"
 	}, K(c, {
-		value: String(S.interpolation),
+		value: String(re.interpolation),
 		ariaLabel: "Interpolation",
 		options: et.map((e, t) => ({
 			value: String(t),
 			label: Wt[t]
 		})),
 		onChange: (e) => {
-			re({
-				...C(),
+			ie({
+				...S(),
 				interpolation: Number(e)
-			}), ie("interpolation");
+			}), ae("interpolation");
 		}
-	}))), E = p ? K(s, {
+	}))), T = p ? K(s, {
 		key: "options",
 		title: "Options",
 		collapsible: !0,
@@ -1089,11 +1089,11 @@ function qt() {
 		onOpenChange: (e) => {
 			ne(e), G().settings.set(X.maskOptionsOpen, e);
 		}
-	}, T) : K(n, {
+	}, w) : K(n, {
 		key: "options",
 		title: "Options",
 		defaultOpen: !1
-	}, T), D = K(It, {
+	}, w), E = K(It, {
 		key: "channels",
 		value: b,
 		options: M.map((e) => ({
@@ -1104,33 +1104,26 @@ function qt() {
 		onChange: (e) => {
 			te(e), G().settings.set(X.channel, e);
 		}
-	}), oe = (e) => q().getState().setMode(m === e ? null : e), se = h ? wt(h.brightness) : "No sample", ce = K(u, {
+	}), se = (e) => q().getState().setMode(m === e ? null : e), D = h ? wt(h.brightness) : "No sample", ce = K(u, {
 		key: "tools",
 		gap: 4
 	}, K(l, { gap: 6 }, K(a, {
-		size: "sm",
 		active: m === "pick",
-		"aria-pressed": m === "pick",
 		title: "Mark a colour from the image on the graphs (Esc cancels)",
-		style: { whiteSpace: "nowrap" },
-		onClick: () => oe("pick")
-	}, K(l, {
-		gap: 4,
-		align: "center",
-		style: { minHeight: Ut }
-	}, K(i, { size: Ut }), "Pick")), K(a, {
+		onClick: () => se("pick")
+	}), K(i, {
 		size: "sm",
 		active: m === "adjust",
 		"aria-pressed": m === "adjust",
 		title: "Adjust the active curve from the image: hover to mark its hue, scroll to shape the curve there (Shift coarse, Alt fine), right-click to add a node (Esc ends)",
 		style: { whiteSpace: "nowrap" },
-		onClick: () => oe("adjust")
+		onClick: () => se("adjust")
 	}, K(l, {
 		gap: 4,
 		align: "center",
 		style: { minHeight: Ut }
 	}, "Adjust on image"))), K("span", {
-		title: se,
+		title: D,
 		style: {
 			minWidth: 0,
 			fontSize: d.textXs,
@@ -1139,7 +1132,7 @@ function qt() {
 			textOverflow: "ellipsis",
 			whiteSpace: "nowrap"
 		}
-	}, se));
+	}, D));
 	return K("div", { style: {
 		display: "flex",
 		flexDirection: "column"
@@ -1147,11 +1140,11 @@ function qt() {
 		key: "curves",
 		gap: 6,
 		...p ? {} : { style: { padding: "6px 8px 8px" } }
-	}, w, D, K(Pt, {
+	}, C, E, K(Pt, {
 		key: `${y}/${b}`,
 		ring: y,
 		channel: b
-	}), p ? null : ce), E);
+	}), p ? null : ce), T);
 }
 //#endregion
 //#region src/picker.ts
@@ -1381,13 +1374,13 @@ float ceWrapPi(float x) { return x - ${Q} * floor((x + ${mn}) / ${Q}); }
 vec3 ceJchToXyY(vec3 jch) {
   float L = jch.x * ${Z(k)};
   float M = L > 0.0
-    ? pow(jch.y * ${Z(k)} / (${Z(te)} * pow(L, ${Z(x)})), ${Z(S)})
+    ? pow(jch.y * ${Z(k)} / (${Z(te)} * pow(L, ${Z(x)})), ${Z(re)})
     : 0.0;
   vec2 p = M * vec2(cos(jch.z), sin(jch.z));
-  vec2 uvs = vec2(${Z(D[0])} * p.x + ${Z(D[1])} * p.y,
-                  ${Z(D[2])} * p.x + ${Z(D[3])} * p.y);
-  vec2 uv = -${dn(T)} * uvs / (abs(uvs) - ${dn(w)});
-  vec3 xyD = ${fn(oe)} * uv.x + ${fn(se)} * uv.y + ${fn(ce)};
+  vec2 uvs = vec2(${Z(E[0])} * p.x + ${Z(E[1])} * p.y,
+                  ${Z(E[2])} * p.x + ${Z(E[3])} * p.y);
+  vec2 uv = -${dn(w)} * uvs / (abs(uvs) - ${dn(C)});
+  vec3 xyD = ${fn(se)} * uv.x + ${fn(D)} * uv.y + ${fn(ce)};
   return vec3(xyD.xy / ceSafeDiv(xyD.z), L > 0.0 ? ceYOfLStar(L) : 0.0);
 }
 vec3 ceXyYToXyz(vec3 xyY) {
@@ -1397,7 +1390,7 @@ vec3 ceXyYToXyz(vec3 xyY) {
 // (H radians, S, B) -> XYZ D65 at the graph white.
 vec3 ceHsbToXyz(vec3 hsb) {
   float C = hsb.y * hsb.z;
-  return ceXyYToXyz(ceJchToXyY(vec3(hsb.z / (pow(C, ${Z(C)}) + 1.0), C, hsb.x)));
+  return ceXyYToXyz(ceJchToXyY(vec3(hsb.z / (pow(C, ${Z(S)}) + 1.0), C, hsb.x)));
 }
 float ceHlgOetf1(float E) {
   if (E <= 0.0) return 0.0;

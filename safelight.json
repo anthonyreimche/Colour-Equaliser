@@ -1,12 +1,12 @@
 {
   "id": "colour-equaliser",
   "name": "Colour Equalizer",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Shape saturation, brightness and hue per hue on three brightness rings (shadows, midtones, highlights), applied through an HLG Rec2020 colour lookup table with smoothing and neutral protection.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "license": "GPL-3.0-or-later",
   "categories": ["Develop", "Color"],
   "keywords": ["colour-equaliser", "color-equalizer", "color-zones", "hue", "saturation", "brightness", "rings", "lut", "ucs"],
-  "minAppVersion": "3.2.9"
+  "minAppVersion": "3.2.10"
 }
