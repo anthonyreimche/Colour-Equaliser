@@ -20,7 +20,7 @@ import {
   type CurveNode,
 } from "./curve";
 import { PLOT_ASPECT, axisColour, backgroundImage } from "./graph-model";
-import { historyLabel } from "./history";
+import { curveDetail, historyLabel } from "./history";
 import { deriveAll, readParams } from "./params";
 import type { Ring } from "./rings";
 import { api, h } from "./runtime";
@@ -156,7 +156,7 @@ export function EqualiserGraph({ ring, channel }: GraphProps) {
     const kept = next.map((n) => ({ x: Math.min(n.x, MAX_NODE_X), y: n.y }));
     scope.setParams(deriveAll({ ...p, curves: { ...p.curves, [ring]: { ...p.curves[ring], [channel]: kept } } }));
   };
-  const commit = (what: string) => scope.commit(historyLabel(inMask, what));
+  const commit = (what: string) => scope.commit(historyLabel(inMask, what), { detail: curveDetail(ring, channel) });
 
   return h(NodeCurveEditor<CurveNode>, {
     label: `${CHANNEL_LABEL[channel]} curve`,
@@ -170,7 +170,7 @@ export function EqualiserGraph({ ring, channel }: GraphProps) {
     aspect: PLOT_ASPECT,
     axisGradient: api().ui.gradients.sample(axisColour(ring, channel), AXIS_STOPS),
     paintBackground: (ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => {
-      ctx.drawImage(backgroundCanvas(ring, channel), plot.left, plot.top, plot.width, plot.height);
+      if (plot.decorativeColour) ctx.drawImage(backgroundCanvas(ring, channel), plot.left, plot.top, plot.width, plot.height);
       paintLines(ctx, plot, picker, cursor);
     },
     paintOverlay: (ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => paintMarker(ctx, plot, channel, nodes, cursor),

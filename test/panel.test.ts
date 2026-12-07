@@ -49,6 +49,7 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
   const held = { pickDrag: false, canvasTool: false };
   const prewarms: number[] = [];
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const captures: DevelopParams[] = [];
   const renders: Record<string, unknown>[] = [];
   const view = { rect: { x: 0, y: 0, w: 600, h: 400 } as { x: number; y: number; w: number; h: number } | null, nonce: 1 };
@@ -61,7 +62,10 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
     paramBag: photoBag,
     histogram: null,
     setDynParams: (patch) => develop.setState((s) => ({ paramBag: { ...s.paramBag, ...patch } })),
-    commitEdit: async (label) => void commits.push(label),
+    commitEdit: async (label, options) => {
+      commits.push(label);
+      details.push(options?.detail);
+    },
   } as Partial<DevelopState> as DevelopState);
   const mask = fakeStore({ bag: maskBag ?? {} });
   const theme = fakeStore({ activeId: "safelight-neutral" });
@@ -70,7 +74,7 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
     getParam: (key) => develop.getState().paramBag[key],
     getParams: () => develop.getState().paramBag,
     setParams: (patch) => develop.getState().setDynParams(patch),
-    commit: (label) => void develop.getState().commitEdit(label),
+    commit: (label, options) => void develop.getState().commitEdit(label, options),
   };
   const maskScope: ParamScope = {
     maskId: "mask-1",
@@ -117,7 +121,7 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
     },
   } as unknown as SafelightAPI);
   initStore();
-  return { develop, mask, theme, commits, captures, renders, settings, held, view, frame, mount, prewarms };
+  return { develop, mask, theme, commits, details, captures, renders, settings, held, view, frame, mount, prewarms };
 }
 
 const withCurve = (ring: Ring, channel: Channel, nodes: readonly CurveNode[], p: Params = DEFAULT_PARAMS): Params => ({
@@ -440,10 +444,10 @@ describe("EqualiserGraph", () => {
     expect(found).toHaveLength(1);
     return found[0].props as EditorProps;
   };
-  const plot: NodeCurvePlot = { left: 8, top: 8, width: 200, height: 140, x: (v) => 8 + v * 200, y: (v) => 8 + (1 - v) * 140 };
-  const painted = (paint: ((ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => void) | undefined) => {
+  const plot: NodeCurvePlot = { left: 8, top: 8, width: 200, height: 140, x: (v) => 8 + v * 200, y: (v) => 8 + (1 - v) * 140, decorativeColour: true };
+  const painted = (paint: ((ctx: CanvasRenderingContext2D, plot: NodeCurvePlot) => void) | undefined, decorativeColour = true) => {
     const canvas = fakeCanvas();
-    paint?.(canvas.getContext("2d"), plot);
+    paint?.(canvas.getContext("2d"), { ...plot, decorativeColour });
     return canvas.calls;
   };
   /** Lines down the whole plot: the picker's and the cursor's. */
@@ -501,6 +505,7 @@ describe("EqualiserGraph", () => {
       "Colour Equalizer remove node",
       "Colour Equalizer reset node",
     ]);
+    expect(r.details).toEqual(Array(4).fill("Shadows saturation"));
   });
 
   it("keeps a node dragged to the right edge short of the wrap, so the nodes keep their order", () => {
@@ -518,6 +523,15 @@ describe("EqualiserGraph", () => {
     const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
     const draws = painted(editorOf(m).paintBackground).filter((c) => c.op === "drawImage");
     expect(draws.map((c) => c.args.slice(1))).toEqual([[plot.left, plot.top, plot.width, plot.height]]);
+  });
+
+  it("leaves the ring's colours out while Colour in controls is off, keeping the picker's line", () => {
+    const r = rig();
+    store().getState().setPicker({ hue: 1, brightness: 0.5 });
+    const m = keep(r.mount(EqualiserGraph, { ring: "shadows", channel: "saturation" }));
+    const calls = painted(editorOf(m).paintBackground, false);
+    expect(calls.filter((c) => c.op === "drawImage")).toEqual([]);
+    expect(markLines(calls)).toBe(2);
   });
 
   it("in the dock marks the photo's picker and its on-image cursor, the lines under the curve and the marker over it", () => {

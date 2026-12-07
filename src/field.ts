@@ -21,6 +21,7 @@ export { grayAxisRgbFromL, grayBasisToRgb, rgbToGrayCyl } from "./cube";
 export const MAX_LUT_LEVEL = 64;
 
 export type Interpolation = 0 | 1 | 2;
+export const INTERPOLATION_LABEL = ["Tetrahedral", "Trilinear", "Pyramid"] as const;
 export const INTERPOLATIONS = ["tetrahedral", "trilinear", "pyramid"] as const;
 
 export interface FieldParams {

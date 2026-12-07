@@ -7,9 +7,10 @@
 
 import { describe, expect, it } from "vitest";
 import { LATTICE_GLSL, LUT_GLSL, glslLiteral, inlineGlsl } from "../src/glsl";
+import { CHANNELS, type Channel, type CurveNode } from "../src/curve";
 import { DEFAULT_PARAMS } from "../src/model";
 import { CHUNKS, KEY, STAGE_ID, curveKeys, deriveAll, stagePrefix4 } from "../src/params";
-import { REFERENCE_SATURATION } from "../src/rings";
+import { REFERENCE_SATURATION, RINGS, type Ring } from "../src/rings";
 import {
   ANCHOR_TEXELS,
   MARKER,
@@ -65,7 +66,7 @@ describe("ringsStage", () => {
     // Core's preset list reads the stage's own uniforms and its dataKeys, not
     // the passes' uniforms.
     const qualify = (k: string) => (k.startsWith(`${STAGE_ID}.`) ? k : `${STAGE_ID}.${k}`);
-    const carried = new Set([...(stage.uniforms ?? []).map((u) => qualify(u.key)), ...(stage.dataKeys ?? []).map(qualify)]);
+    const carried = new Set([...(stage.uniforms ?? []).map((u) => qualify(u.key)), ...(stage.dataKeys ?? []).map((k) => qualify(typeof k === "string" ? k : k.key))]);
     for (const key of Object.keys(deriveAll(DEFAULT_PARAMS))) expect(carried, key).toContain(key);
   });
 
@@ -84,6 +85,8 @@ describe("ringsStage", () => {
       ["sigmaTheta", 0.4],
       ["neutralProtection", 0.05],
     ]);
+    expect(stage.uniforms.find((u) => u.key === "interpolation")?.display).toEqual({ options: ["Tetrahedral", "Trilinear", "Pyramid"] });
+    expect(stage.uniforms.filter((u) => u.computed).map((u) => u.key)).toEqual(["on"]);
     expect(stage.uniforms.map((u) => [u.key, u.glslType, u.default])).toEqual([
       ["whiteLevel", "float", 1],
       ["interpolation", "int", 0],
@@ -170,5 +173,31 @@ describe("integer precision", () => {
 
   it("raises the anchors pass's default int precision", () => {
     expect(anchorsPass().helpers?.startsWith("precision highp int;")).toBe(true);
+  });
+});
+
+describe("the gate for a photo that was never opened in Develop", () => {
+  const input = (paramBag: Record<string, unknown>) => ({
+    photo: { id: "p" } as never,
+    paramBag,
+    sourceSize: { width: 6000, height: 4000 },
+    readSourceSample: async () => null,
+  });
+
+  it("is worked out from the stored curves, not the stored gate", async () => {
+    const { [KEY.on]: stored, ...userKeys } = deriveAll(DEFAULT_PARAMS);
+    expect(stored).toBe(0);
+    expect(await ringsStage().computeUniforms?.(input(userKeys))).toEqual({ on: 0 });
+    expect(await ringsStage().computeUniforms?.(input({}))).toEqual({ on: 0 });
+  });
+
+  it("turns on for curves that change the colours", async () => {
+    const curves = structuredClone(DEFAULT_PARAMS.curves) as Record<Ring, Record<Channel, CurveNode[]>>;
+    const [ring] = RINGS;
+    const [channel] = CHANNELS;
+    curves[ring][channel] = curves[ring][channel].map((n) => ({ ...n, y: n.y + 0.3 }));
+    const params = { ...DEFAULT_PARAMS, curves };
+    expect(deriveAll(params)[KEY.on]).toBe(1);
+    expect(await ringsStage().computeUniforms?.(input({ ...deriveAll(params), [KEY.on]: 0 }))).toEqual({ on: 1 });
   });
 });

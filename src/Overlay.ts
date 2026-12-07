@@ -24,6 +24,7 @@ import { cursorOffset } from "./Graph";
 import type { Params } from "./model";
 import { deriveAll, readParams } from "./params";
 import { readChannel, readRing } from "./Panel";
+import { curveDetail } from "./history";
 import { readingOf } from "./picker";
 import type { Ring } from "./rings";
 import { api, h } from "./runtime";
@@ -82,11 +83,14 @@ export function EqualiserTool() {
   const ref = useRef<HTMLDivElement | null>(null);
   const commitTimer = useRef<number | null>(null);
 
-  const commitLater = () => {
+  const scrolled = useRef("");
+  const commitScroll = () => void dev.getState().commitEdit("Colour Equalizer scroll", { detail: scrolled.current });
+  const commitLater = (detail: string) => {
+    scrolled.current = detail;
     if (commitTimer.current !== null) window.clearTimeout(commitTimer.current);
     commitTimer.current = window.setTimeout(() => {
       commitTimer.current = null;
-      void dev.getState().commitEdit("Colour Equalizer scroll");
+      commitScroll();
     }, COMMIT_DELAY_MS);
   };
   useEffect(
@@ -94,7 +98,7 @@ export function EqualiserTool() {
       if (commitTimer.current === null) return;
       window.clearTimeout(commitTimer.current);
       commitTimer.current = null;
-      void dev.getState().commitEdit("Colour Equalizer scroll");
+      commitScroll();
     },
     [],
   );
@@ -124,7 +128,7 @@ export function EqualiserTool() {
       const p = readParams(dev.getState().paramBag);
       const next = scrollCurve(p.curves[ring][channel], channel, hueToCurveX(c.hue), e.deltaY < 0 ? 1 : -1, stepOf(e));
       dev.getState().setDynParams(deriveAll(withCurve(p, ring, channel, next)));
-      commitLater();
+      commitLater(curveDetail(ring, channel));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -153,7 +157,7 @@ export function EqualiserTool() {
     const added = addNode(cur, x, samplePeriodic(cur, x));
     if (!added) return;
     dev.getState().setDynParams(deriveAll(withCurve(p, ring, channel, added.nodes)));
-    void dev.getState().commitEdit("Colour Equalizer add node");
+    void dev.getState().commitEdit("Colour Equalizer add node", { detail: curveDetail(ring, channel) });
   };
 
   const style = {

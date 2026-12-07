@@ -23,8 +23,9 @@
 
 import { CHANNELS, DEFAULT_NODES, defaultCurve } from "./curve";
 import { ANCHORS_GLSL, COLOUR_GLSL, CURVE_GLSL, LATTICE_GLSL, LUT_GLSL, RING_GLSL, inlineGlsl } from "./glsl";
+import { INTERPOLATION_LABEL } from "./field";
 import { DEFAULT_PARAMS } from "./model";
-import { CHANNEL_KEY, CHUNKS, STAGE_ID, curveKeys, packCurve, stagePrefix4 } from "./params";
+import { CHANNEL_KEY, CHUNKS, KEY, STAGE_ID, curveKeys, deriveAll, packCurve, readParams, stagePrefix4 } from "./params";
 import { HUE_SAMPLES, RINGS } from "./rings";
 import type { ProcessingStageContribution, StagePass, UniformDeclaration } from "./safelight";
 
@@ -91,8 +92,8 @@ export function ringsStage(): ProcessingStageContribution {
     helpers: `${COLOUR_GLSL}\n${LUT_GLSL}`,
     uniforms: [
       { key: "whiteLevel", glslType: "float", default: d.whiteLevel, range: { min: -2, max: 8, step: 0.01 }, label: "white level" },
-      { key: "interpolation", glslType: "int", default: d.interpolation, range: { min: 0, max: 2, step: 1 }, label: "interpolation" },
-      { key: "on", glslType: "float", default: 0 },
+      { key: "interpolation", glslType: "int", default: d.interpolation, range: { min: 0, max: 2, step: 1 }, label: "interpolation", display: { options: [...INTERPOLATION_LABEL] } },
+      { key: "on", glslType: "float", default: 0, computed: true },
     ],
     passes: [anchorsPass(), latticePass()],
     presetScope: "global",
@@ -103,6 +104,7 @@ export function ringsStage(): ProcessingStageContribution {
     // points its inline at the copy's result sampler by the same name.
     mask: { maskable: true },
     dormantWhen: { on: 0 },
+    computeUniforms: ({ paramBag }) => ({ on: deriveAll(readParams(paramBag))[KEY.on] }),
   };
 }
 

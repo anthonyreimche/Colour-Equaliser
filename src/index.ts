@@ -23,7 +23,7 @@ let releaseTools: (() => void)[] = [];
 function reset(): void {
   const dev = api().stores.useDevelopStore.getState();
   dev.setDynParams(resetPatch());
-  void dev.commitEdit("Colour Equalizer reset");
+  void dev.commitEdit("Colour Equalizer reset", { detail: "All settings" });
 }
 
 export function activate(host: SafelightAPI): void {

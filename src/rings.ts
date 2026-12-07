@@ -25,6 +25,7 @@ import { hsbToLutRgb, hsbToPreviewSrgb, type Vec3 } from "./ucs";
 
 export type Ring = "shadows" | "midtones" | "highlights";
 export const RINGS: readonly Ring[] = ["shadows", "midtones", "highlights"];
+export const RING_LABEL: Readonly<Record<Ring, string>> = { shadows: "Shadows", midtones: "Midtones", highlights: "Highlights" };
 export const RING_BRIGHTNESS: Readonly<Record<Ring, number>> = { shadows: 0.15, midtones: 0.45, highlights: 0.75 };
 
 export const HUE_SAMPLES = 64;

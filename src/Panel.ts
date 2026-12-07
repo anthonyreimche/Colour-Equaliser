@@ -18,13 +18,13 @@
 // is opened or its header hovered, not for one already open at launch.
 
 import { CHANNEL_LABEL, CHANNELS, type Channel } from "./curve";
-import { INTERPOLATIONS, type Interpolation } from "./field";
+import { INTERPOLATIONS, INTERPOLATION_LABEL, type Interpolation } from "./field";
 import { FitTabs, type FitTab } from "./FitTabs";
 import { EqualiserGraph } from "./Graph";
 import { historyLabel } from "./history";
 import { DEFAULT_PARAMS, type Params } from "./model";
 import { deriveAll, readParams } from "./params";
-import { RINGS, type Ring } from "./rings";
+import { RING_LABEL, RINGS, type Ring } from "./rings";
 import { api, h } from "./runtime";
 import { brightnessLabel } from "./sample";
 import { store } from "./store";
@@ -101,11 +101,6 @@ const snap = (v: number, step: number): number => {
   return Number((Math.round(v / step) * step).toFixed(decimals));
 };
 
-const RING_LABEL: Readonly<Record<Ring, string>> = {
-  shadows: "Shadows",
-  midtones: "Midtones",
-  highlights: "Highlights",
-};
 const RING_SHORT: Readonly<Record<Ring, string>> = {
   shadows: "Shadows",
   midtones: "Mids",
@@ -119,7 +114,6 @@ const CHANNEL_SHORT: Readonly<Record<Channel, string>> = {
 /** The height of core's Picker button's icon, which Adjust on image's label
  *  matches so a text line shorter than it leaves the two buttons one height. */
 const ICON = 11;
-const INTERPOLATION_LABEL = ["Tetrahedral", "Trilinear", "Pyramid"] as const;
 
 /** The saved ring tab; Shadows for anything else, such as the Options tab
  *  earlier releases saved. */
