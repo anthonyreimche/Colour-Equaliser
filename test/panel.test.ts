@@ -30,6 +30,7 @@ import { initStore, store } from "../src/store";
 import { hsbToDisplaySrgb } from "../src/ucs";
 import { gradients } from "./support/gradients";
 import { fakeStore, histogram } from "./support/fake-store";
+import { fakeI18n } from "./support/i18n";
 import { fakeCanvas, findAll, renderer, stubDom, textOf, type Call, type Element, type Mounted } from "./support/render";
 
 const Slider = () => null;
@@ -91,6 +92,7 @@ function rig(photoBag: Record<string, unknown> = {}, maskBag?: Record<string, un
       set: (key: string, value: unknown) => void settings.set(key, value),
       onChange: () => () => undefined,
     },
+    i18n: fakeI18n().i18n,
     components: { Slider, Panel, NodeCurveEditor },
     ui: {
       Button,

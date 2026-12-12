@@ -76,20 +76,27 @@ export function displayCss(rgb: Vec3): string {
   return `rgb(${enc(rgb[0])}, ${enc(rgb[1])}, ${enc(rgb[2])})`;
 }
 
+export type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string;
+
+/** The English text with its placeholders filled, as api.i18n gives a key no
+ *  locale file has. */
+const english: Translate = (key, values) =>
+  key.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
+
 /** _format_picker_brightness_position: where a dt UCS brightness sits
  *  between the rings, so the reading says which graphs will move it most. */
-export function brightnessLabel(brightness: number): string {
-  const pct = (t: number) => Math.min(100, Math.max(0, Math.round((1 - t) * 100)));
-  if (brightness <= 0.15) return "100% shadows";
+export function brightnessLabel(brightness: number, t: Translate = english): string {
+  const pct = (f: number) => Math.min(100, Math.max(0, Math.round((1 - f) * 100)));
+  if (brightness <= 0.15) return t("100% shadows");
   if (brightness < 0.45) {
     const shadows = pct((brightness - 0.15) / 0.3);
-    return `${shadows}% shadows, ${100 - shadows}% midtones`;
+    return t("{shadows}% shadows, {midtones}% midtones", { shadows, midtones: 100 - shadows });
   }
   if (brightness < 0.75) {
     const midtones = pct((brightness - 0.45) / 0.3);
-    return `${midtones}% midtones, ${100 - midtones}% highlights`;
+    return t("{midtones}% midtones, {highlights}% highlights", { midtones, highlights: 100 - midtones });
   }
-  return "100% highlights";
+  return t("100% highlights");
 }
 
 export interface SamplerDeps {

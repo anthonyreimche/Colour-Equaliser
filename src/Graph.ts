@@ -7,7 +7,6 @@
 // the photo for its own equaliser.
 
 import {
-  CHANNEL_LABEL,
   MAX_NODE_X,
   MAX_NODES,
   MIN_NODES,
@@ -51,6 +50,12 @@ export function cursorOffset(channel: Channel, nodes: readonly CurveNode[], hue:
   const offset = channel === "hue" ? value / Math.PI : value - 1;
   return offset < -1 ? -1 : offset > 1 ? 1 : offset;
 }
+
+const CURVE_LABEL: Readonly<Record<Channel, string>> = {
+  saturation: "Saturation curve",
+  brightness: "Brightness curve",
+  hue: "Hue curve",
+};
 
 const EDIT_LABEL: Readonly<Record<NodeCurveEdit, string>> = {
   add: "add node",
@@ -143,6 +148,7 @@ const AXIS_STOPS = 37;
 
 export function EqualiserGraph({ ring, channel }: GraphProps) {
   const { NodeCurveEditor } = api().components;
+  const t = api().i18n.useT();
   const scope = api().develop.useParamScope();
   const inMask = scope.maskId !== null;
   const cursor = store()((s) => (inMask ? null : s.cursor));
@@ -159,7 +165,7 @@ export function EqualiserGraph({ ring, channel }: GraphProps) {
   const commit = (what: string) => scope.commit(historyLabel(inMask, what), { detail: curveDetail(ring, channel) });
 
   return h(NodeCurveEditor<CurveNode>, {
-    label: `${CHANNEL_LABEL[channel]} curve`,
+    label: t(CURVE_LABEL[channel]),
     nodes,
     evaluate: (x: number) => samplePeriodic(nodes, x),
     baseline: 0.5,

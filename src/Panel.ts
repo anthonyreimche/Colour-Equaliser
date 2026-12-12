@@ -131,6 +131,7 @@ export function EqualiserPanel() {
   const { useEffect, useState } = api().react;
   const { Panel, Slider } = api().components;
   const { Button, PickerButton, Field, Section, Select, Row, Stack, tokens } = api().ui;
+  const t = api().i18n.useT();
   const scope = api().develop.useParamScope();
   const inMask = scope.maskId !== null;
   const mode = store()((s) => s.mode);
@@ -160,8 +161,8 @@ export function EqualiserPanel() {
   const slider = ({ key, label, name, title, min, max, step }: OptionSpec) =>
     h(Slider, {
       key,
-      label,
-      title,
+      label: t(label),
+      title: t(title),
       value: snap(p[key], step),
       min,
       max,
@@ -174,7 +175,7 @@ export function EqualiserPanel() {
   const ringTabs = h(FitTabs, {
     key: "rings",
     value: ring,
-    options: RINGS.map((value): FitTab => ({ value, label: RING_LABEL[value], short: RING_SHORT[value] })),
+    options: RINGS.map((value): FitTab => ({ value, label: t(RING_LABEL[value]), short: t(RING_SHORT[value]) })),
     onChange: (v: string) => {
       setRing(v as Ring);
       api().settings.set(SETTING.ring, v);
@@ -189,16 +190,16 @@ export function EqualiserPanel() {
     h(Stack, { key: "general", gap: 2 }, ...GENERAL.map(slider)),
     h(
       Section,
-      { key: "smoothing", title: "Smoothing" },
-      h("div", { role: "group", "aria-label": "Smoothing" }, h(Stack, { gap: 2 }, ...SMOOTHING.map(slider))),
+      { key: "smoothing", title: t("Smoothing") },
+      h("div", { role: "group", "aria-label": t("Smoothing") }, h(Stack, { gap: 2 }, ...SMOOTHING.map(slider))),
     ),
     h(
       Field,
-      { key: "interpolation", label: "Interpolation" },
+      { key: "interpolation", label: t("Interpolation") },
       h(Select, {
         value: String(p.interpolation),
-        ariaLabel: "Interpolation",
-        options: INTERPOLATIONS.map((_, i) => ({ value: String(i), label: INTERPOLATION_LABEL[i] })),
+        ariaLabel: t("Interpolation"),
+        options: INTERPOLATIONS.map((_, i) => ({ value: String(i), label: t(INTERPOLATION_LABEL[i]) })),
         onChange: (v: string) => {
           apply({ ...live(), interpolation: Number(v) as Interpolation });
           commit("interpolation");
@@ -212,7 +213,7 @@ export function EqualiserPanel() {
         Section,
         {
           key: "options",
-          title: "Options",
+          title: t("Options"),
           collapsible: true,
           open: maskOptionsOpen,
           onOpenChange: (open: boolean) => {
@@ -222,12 +223,12 @@ export function EqualiserPanel() {
         },
         optionControls,
       )
-    : h(Panel, { key: "options", title: "Options", defaultOpen: false }, optionControls);
+    : h(Panel, { key: "options", id: "Options", title: t("Options"), defaultOpen: false }, optionControls);
 
   const channelTabs = h(FitTabs, {
     key: "channels",
     value: channel,
-    options: CHANNELS.map((value): FitTab => ({ value, label: CHANNEL_LABEL[value], short: CHANNEL_SHORT[value] })),
+    options: CHANNELS.map((value): FitTab => ({ value, label: t(CHANNEL_LABEL[value]), short: t(CHANNEL_SHORT[value]) })),
     onChange: (v: string) => {
       setChannel(v as Channel);
       api().settings.set(SETTING.channel, v);
@@ -239,7 +240,7 @@ export function EqualiserPanel() {
   // The buttons never wrap and share one content height, the icon's
   // height, so the row keeps one height at any dock width and text size; the
   // reading has a line of its own.
-  const reading = picker ? brightnessLabel(picker.brightness) : "No sample";
+  const reading = picker ? brightnessLabel(picker.brightness, t) : t("No sample");
   const tools = h(
     Stack,
     { key: "tools", gap: 4 },
@@ -250,7 +251,7 @@ export function EqualiserPanel() {
         PickerButton,
         {
           active: mode === "pick",
-          title: "Mark a colour from the image on the graphs (Esc cancels)",
+          title: t("Mark a colour from the image on the graphs (Esc cancels)"),
           onClick: () => toggle("pick"),
         },
       ),
@@ -260,11 +261,11 @@ export function EqualiserPanel() {
           size: "sm",
           active: mode === "adjust",
           "aria-pressed": mode === "adjust",
-          title: "Adjust the active curve from the image: hover to mark its hue, scroll to shape the curve there (Shift coarse, Alt fine), right-click to add a node (Esc ends)",
+          title: t("Adjust the active curve from the image: hover to mark its hue, scroll to shape the curve there (Shift coarse, Alt fine), right-click to add a node (Esc ends)"),
           style: { whiteSpace: "nowrap" },
           onClick: () => toggle("adjust"),
         },
-        h(Row, { gap: 4, align: "center", style: { minHeight: ICON } }, "Adjust on image"),
+        h(Row, { gap: 4, align: "center", style: { minHeight: ICON } }, t("Adjust on image")),
       ),
     ),
     h(
